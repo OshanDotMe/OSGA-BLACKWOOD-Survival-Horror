@@ -1,0 +1,333 @@
+{
+  "generated": "2026-11-24T09:06:16.766Z",
+  "assets": {
+    "listener": {
+      "kind": "enemy",
+      "facing": "+z",
+      "source": "procedural",
+      "size": [
+        1.08,
+        3.2,
+        1.316
+      ],
+      "collide": false,
+      "collision": null,
+      "placements": [],
+      "lods": [
+        {
+          "file": "/assets/models/listener_lod0.glb",
+          "distance": 0,
+          "tris": 4498
+        },
+        {
+          "file": "/assets/models/listener_lod1.glb",
+          "distance": 25,
+          "tris": 2214
+        },
+        {
+          "file": "/assets/models/listener_lod2.glb",
+          "distance": 55,
+          "tris": 1152
+        }
+      ]
+    },
+    "sedan": {
+      "kind": "prop",
+      "facing": "+z",
+      "source": "procedural",
+      "size": [
+        2.368,
+        1.5,
+        4.726
+      ],
+      "collide": true,
+      "collision": {
+        "type": "box",
+        "size": [
+          1.9,
+          1.5,
+          4.5
+        ]
+      },
+      "placements": [
+        {
+          "x": -9,
+          "z": 12,
+          "ry": 2.4
+        },
+        {
+          "x": 10.5,
+          "z": 27,
+          "ry": -0.4
+        }
+      ],
+      "lods": [
+        {
+          "file": "/assets/models/sedan_lod0.glb",
+          "distance": 0,
+          "tris": 652
+        },
+        {
+          "file": "/assets/models/sedan_lod1.glb",
+          "distance": 25,
+          "tris": 428
+        },
+        {
+          "file": "/assets/models/sedan_lod2.glb",
+          "distance": 55,
+          "tris": 260
+        }
+      ]
+    },
+    "crate": {
+      "kind": "prop",
+      "facing": "+z",
+      "source": "procedural",
+      "size": [
+        0.98,
+        0.9,
+        0.98
+      ],
+      "collide": true,
+      "collision": {
+        "type": "box",
+        "size": [
+          0.98,
+          0.9,
+          0.98
+        ]
+      },
+      "placements": [
+        {
+          "x": 6.2,
+          "z": -14,
+          "ry": 0.3
+        },
+        {
+          "x": -6.5,
+          "z": -52,
+          "ry": 1.1
+        },
+        {
+          "x": 6.8,
+          "z": -66,
+          "ry": -0.5
+        }
+      ],
+      "lods": [
+        {
+          "file": "/assets/models/crate_lod0.glb",
+          "distance": 0,
+          "tris": 312
+        },
+        {
+          "file": "/assets/models/crate_lod1.glb",
+          "distance": 25,
+          "tris": 168
+        },
+        {
+          "file": "/assets/models/crate_lod2.glb",
+          "distance": 55,
+          "tris": 72
+        }
+      ]
+    },
+    "barrel": {
+      "kind": "prop",
+      "facing": "+z",
+      "source": "procedural",
+      "size": [
+        0.658,
+        1,
+        0.648
+      ],
+      "collide": true,
+      "collision": {
+        "type": "box",
+        "size": [
+          0.658,
+          1,
+          0.648
+        ]
+      },
+      "placements": [
+        {
+          "x": -6.8,
+          "z": -30,
+          "ry": 0
+        },
+        {
+          "x": 6.9,
+          "z": -46,
+          "ry": 0
+        },
+        {
+          "x": -7,
+          "z": -74,
+          "ry": 0
+        }
+      ],
+      "lods": [
+        {
+          "file": "/assets/models/barrel_lod0.glb",
+          "distance": 0,
+          "tris": 856
+        },
+        {
+          "file": "/assets/models/barrel_lod1.glb",
+          "distance": 25,
+          "tris": 396
+        },
+        {
+          "file": "/assets/models/barrel_lod2.glb",
+          "distance": 55,
+          "tris": 112
+        }
+      ]
+    },
+    "deadtree": {
+      "kind": "prop",
+      "facing": "+z",
+      "source": "procedural",
+      "size": [
+        4.47,
+        6,
+        4.388
+      ],
+      "collide": true,
+      "collision": {
+        "type": "box",
+        "size": [
+          0.8,
+          6,
+          0.8
+        ]
+      },
+      "placements": [
+        {
+          "x": -8.5,
+          "z": 38
+        },
+        {
+          "x": 9,
+          "z": 14
+        },
+        {
+          "x": -9.5,
+          "z": -18
+        },
+        {
+          "x": 9.5,
+          "z": -90
+        }
+      ],
+      "lods": [
+        {
+          "file": "/assets/models/deadtree_lod0.glb",
+          "distance": 0,
+          "tris": 1044
+        },
+        {
+          "file": "/assets/models/deadtree_lod1.glb",
+          "distance": 25,
+          "tris": 280
+        },
+        {
+          "file": "/assets/models/deadtree_lod2.glb",
+          "distance": 55,
+          "tris": 96
+        }
+      ]
+    },
+    "gurney": {
+      "kind": "prop",
+      "facing": "+z",
+      "source": "procedural",
+      "size": [
+        0.689,
+        1,
+        1.846
+      ],
+      "collide": false,
+      "collision": null,
+      "placements": [],
+      "lods": [
+        {
+          "file": "/assets/models/gurney_lod0.glb",
+          "distance": 0,
+          "tris": 500
+        },
+        {
+          "file": "/assets/models/gurney_lod1.glb",
+          "distance": 25,
+          "tris": 404
+        },
+        {
+          "file": "/assets/models/gurney_lod2.glb",
+          "distance": 55,
+          "tris": 320
+        }
+      ]
+    },
+    "medkit": {
+      "kind": "prop",
+      "facing": "+z",
+      "source": "procedural",
+      "size": [
+        0.295,
+        0.2,
+        0.122
+      ],
+      "collide": false,
+      "collision": null,
+      "placements": [],
+      "lods": [
+        {
+          "file": "/assets/models/medkit_lod0.glb",
+          "distance": 0,
+          "tris": 84
+        },
+        {
+          "file": "/assets/models/medkit_lod1.glb",
+          "distance": 25,
+          "tris": 84
+        },
+        {
+          "file": "/assets/models/medkit_lod2.glb",
+          "distance": 55,
+          "tris": 72
+        }
+      ]
+    },
+    "wardrobe": {
+      "kind": "prop",
+      "facing": "+z",
+      "source": "procedural",
+      "size": [
+        1.18,
+        2.2,
+        0.982
+      ],
+      "collide": false,
+      "collision": null,
+      "placements": [],
+      "lods": [
+        {
+          "file": "/assets/models/wardrobe_lod0.glb",
+          "distance": 0,
+          "tris": 180
+        },
+        {
+          "file": "/assets/models/wardrobe_lod1.glb",
+          "distance": 25,
+          "tris": 168
+        },
+        {
+          "file": "/assets/models/wardrobe_lod2.glb",
+          "distance": 55,
+          "tris": 96
+        }
+      ]
+    }
+  }
+}

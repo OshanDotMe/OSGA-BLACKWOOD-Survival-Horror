@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Blackwood</title>
+</head>
+<body>
+<div id="game"></div>
+<div id="grain"></div><div id="vignette"></div>
+
+<div id="hud" class="hidden">
+  <div id="objective"></div>
+  <div id="prompt"></div>
+  <div id="bars">
+    <div class="bar"><span>Health</span><i><b id="hp"></b></i></div>
+    <div class="bar"><span>Stamina</span><i><b id="st"></b></i></div>
+    <div class="bar"><span>Battery</span><i><b id="bt"></b></i></div>
+  </div>
+  <div id="toast"></div>
+</div>
+
+<div id="card" class="hidden"><h1></h1><p></p></div>
+<div id="doc" class="panel hidden"><h2></h2><p></p><small>Press E to close</small></div>
+
+<div id="inventory" class="panel hidden">
+  <h2>Inventory</h2>
+  <div id="invItems"></div>
+  <h3>Documents</h3>
+  <div id="invDocs"></div>
+  <p id="invText"></p>
+  <small>Press Tab to close</small>
+</div>
+
+<div id="menu" class="screen">
+  <h1>Blackwood</h1>
+  <p class="tag">Twenty years ago, a town vanished overnight.</p>
+  <button id="btnNew">New Game</button>
+  <button id="btnContinue">Continue</button>
+  <button id="btnSettings">Settings</button>
+</div>
+
+<div id="pause" class="screen hidden">
+  <h2>Paused</h2>
+  <button id="btnResume">Resume</button>
+  <button id="btnSave">Save Game</button>
+  <button id="btnPSettings">Settings</button>
+  <button id="btnQuit">Quit to Menu</button>
+</div>
+
+<div id="settings" class="screen hidden">
+  <h2>Settings</h2>
+  <label>Mouse sensitivity <input id="setSens" type="range" min="0.3" max="2.5" step="0.1" /></label>
+  <label>Master volume <input id="setVol" type="range" min="0" max="1" step="0.05" /></label>
+  <label>Graphics
+    <select id="setGfx"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select>
+  </label>
+  <button id="btnFull">Toggle Fullscreen</button>
+  <button id="btnBack">Back</button>
+</div>
+
+<div id="loading" class="screen hidden"><p>Loading Blackwood…</p></div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

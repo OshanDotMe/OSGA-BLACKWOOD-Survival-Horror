@@ -1,0 +1,18 @@
+{
+  "name": "blackwood",
+  "version": "0.5.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "assets:setup": "node tools/setup.mjs",
+    "assets:procedural": "node tools/make-procedural.mjs",
+    "assets:optimize": "node tools/optimize-all.mjs",
+    "assets:manifest": "node tools/build-manifest.mjs",
+    "assets:finish": "npm run assets:optimize && npm run assets:manifest"
+  },
+  "dependencies": { "three": "^0.160.0" },
+  "devDependencies": { "vite": "^5.4.0" }
+}

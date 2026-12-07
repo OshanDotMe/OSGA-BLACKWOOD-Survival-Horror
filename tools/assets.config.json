@@ -1,0 +1,17 @@
+{
+  "lodDistances": [0, 25, 55],
+  "assets": [
+    { "id": "listener", "kind": "enemy", "height": 3.2, "tris": [25000, 10000, 3500], "facing": "+z" },
+    { "id": "sedan", "kind": "prop", "height": 1.5, "tris": [18000, 7000, 2500], "collide": true, "collider": [1.9, 1.5, 4.5],
+      "placements": [{ "x": -9, "z": 12, "ry": 2.4 }, { "x": 10.5, "z": 27, "ry": -0.4 }] },
+    { "id": "crate", "kind": "prop", "height": 0.9, "tris": [3000, 1200, 500], "collide": true,
+      "placements": [{ "x": 6.2, "z": -14, "ry": 0.3 }, { "x": -6.5, "z": -52, "ry": 1.1 }, { "x": 6.8, "z": -66, "ry": -0.5 }] },
+    { "id": "barrel", "kind": "prop", "height": 1.0, "tris": [3000, 1200, 500], "collide": true,
+      "placements": [{ "x": -6.8, "z": -30, "ry": 0 }, { "x": 6.9, "z": -46, "ry": 0 }, { "x": -7, "z": -74, "ry": 0 }] },
+    { "id": "deadtree", "kind": "prop", "height": 6.0, "tris": [9000, 3500, 1200], "collide": true, "collider": [0.8, 6, 0.8],
+      "placements": [{ "x": -8.5, "z": 38 }, { "x": 9, "z": 14 }, { "x": -9.5, "z": -18 }, { "x": 9.5, "z": -90 }] },
+    { "id": "gurney", "kind": "prop", "height": 1.0, "tris": [8000, 3000, 1000] },
+    { "id": "medkit", "kind": "prop", "height": 0.2, "tris": [2000, 800, 400] },
+    { "id": "wardrobe", "kind": "prop", "height": 2.2, "tris": [6000, 2500, 900] }
+  ]
+}
