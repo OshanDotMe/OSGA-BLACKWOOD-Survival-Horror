@@ -21,8 +21,17 @@ export const ROADS = [
   { id: 'alleyE1', type: 'lane', pts: [[3, -48], [34, -48]] }, { id: 'alleyE2', type: 'lane', pts: [[3, -80], [34, -80]] },
   { id: 'trailHunter', type: 'trail', pts: [[-34, -60], [-56, -62], [-76, -72], [-102, -70]] },
   { id: 'trailLoop', type: 'trail', pts: [[-110, -62], [-112, -34], [-108, 10]] },
-  { id: 'trailCamp', type: 'trail', pts: [[34, -30], [52, -34], [72, -40], [84, -46]] },
+  { id: 'trailCamp', type: 'trail', pts: [[34, -26], [52, -28], [72, -40], [84, -46]] },
   { id: 'trailCampN', type: 'trail', pts: [[84, -46], [96, -80], [104, -114]] },
+  { id: 'drive_store', type: 'lane', pts: [[-35.5, -14], [-41.4, -14]] },
+  { id: 'drive_pharmacy', type: 'lane', pts: [[-35.5, -32], [-41.4, -32]] },
+  { id: 'drive_marsh', type: 'lane', pts: [[-35.5, -54], [-41.4, -54]] },
+  { id: 'drive_garage', type: 'lane', pts: [[-35.5, -78], [-41.4, -78]] },
+  { id: 'drive_cottage', type: 'lane', pts: [[-35.5, -98], [-41.4, -98]] },
+  { id: 'drive_diner', type: 'lane', pts: [[35.5, -14], [41.4, -14]] },
+  { id: 'drive_doctor', type: 'lane', pts: [[35.5, -38], [41.4, -38]] },
+  { id: 'drive_keller', type: 'lane', pts: [[35.5, -64], [41.4, -64]] },
+  { id: 'drive_radio', type: 'lane', pts: [[35.5, -86], [41.4, -86]] },
   { id: 'trailBunker', type: 'trail', pts: [[-64, -170], [-66, -182], [-86, -184], [-104, -186], [-118, -188]] }
 ];
 export const ZONES = [];          // clearings that vegetation keeps out of: { x, z, r }
@@ -90,7 +99,7 @@ export function buildRoads(world) {
     for (let i = 1; i < pts.length; i++) SEG.push({ ax: pts[i - 1].x, az: pts[i - 1].z, bx: pts[i].x, bz: pts[i].z, hw: w / 2 });
     if (r.render === false) continue;
     M.add(ribbon(pts, w, r.type === 'trail' ? 8 : 16), mats[r.type]);
-    if (r.type === 'trail' || r.id.startsWith('alley') || r.id === 'gasLane') continue;
+    if (r.type === 'trail' || r.id.startsWith('alley') || r.id.startsWith('drive') || r.id === 'gasLane') continue;
     const mid = pts[pts.length >> 1], end = pts[pts.length - 1];
     world.patrolNodes.push([pts[0].x, pts[0].z, 2], [mid.x, mid.z, 2], [end.x, end.z, 2]);
     let acc = 0, side = 1;   // lamp posts every ~30 m, alternating sides; utility poles every ~42 m on the long roads

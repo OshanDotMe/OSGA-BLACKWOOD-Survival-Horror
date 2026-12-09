@@ -4,6 +4,7 @@ import { buildVegetation } from './Vegetation.js';
 import { makeItem, glowSprite, GLOW } from './Items.js';
 import { buildRoads } from './Roads.js';
 import { buildPlaces } from './Places.js';
+import { buildLoot } from './Loot.js';
 
 function canvasTex(w, h, draw, rx = 1, ry = 1) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -33,7 +34,7 @@ export class World {
     this.scene = scene;
     this.colliders = [];
     this.interactables = [];
-    this.doors = {};
+    this.doors = {}; this.surfaces = [];
     this.power = false;
     this.genPos = new THREE.Vector3(-23.5, 0.8, -27);
     scene.background = new THREE.Color(0x0a0f12);
@@ -56,6 +57,7 @@ export class World {
     this.addItem({ id: 'b2', item: 'battery', x: 6, y: 0.18, z: -36, label: 'Pick up battery' });
     this.addItem({ id: 'b3', item: 'battery', x: -11.5, y: 0.18, z: -44, label: 'Pick up battery' });
     buildPlaces(this);   // church, gas station, sawmill, camp, containers, hospital...
+    buildLoot(this);     // resolves every loot slot registered above through the loot tables
     this.buildForest();   // last: vegetation avoids everything built before it
   }
 
@@ -324,6 +326,9 @@ export class World {
 
   highlight(it) { this.hl = it; }
 
+  // a place where loot may appear (resolved later by Loot.js): group = building/area id, cat = loot table
+  lootSlot(group, cat, x, y, z) { (this.lootSlots ||= []).push({ group, cat, x, y, z }); }
+
   // short burst of sparks where something was picked up
   spark(x, y, z, color = '#ffffff') {
     const n = 18, pos = new Float32Array(n * 3), vel = [];
@@ -331,6 +336,17 @@ export class World {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     const pts = new THREE.Points(g, new THREE.PointsMaterial({ color, size: .06, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
     pts.frustumCulled = false; this.scene.add(pts); (this.sparks ||= []).push({ pts, vel, life: .7 });
+  }
+
+  // Walkable heights: stairs (ramps) and upper floors. Highest surface under (x, z) that is at most a step above y, else 0 (outdoors).
+  floorY(x, z, y) {
+    let best = 0;
+    for (const s of this.surfaces || []) {
+      if (x < s.x0 || x > s.x1 || z < s.z0 || z > s.z1) continue;
+      const h = s.ramp ? s.h0 + (s.h1 - s.h0) * Math.max(0, Math.min(1, ((s.ramp === 'x' ? x : z) - s.a) / (s.b - s.a))) : s.h0;
+      if (h <= y + 0.75 && h > best) best = h;
+    }
+    return best;
   }
 
   setActive(id, on) {

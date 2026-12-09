@@ -6,6 +6,7 @@ Say "CONTINUE BLACKWOOD" to resume at the next stage below.
 ## Architecture (needed to continue)
 - `src/core/Game.js` state machine (menu/playing/reading/inventory/hidden/paused/dead), input, interactions, story flags, saves, enemy update loop.
 - `src/world/World.js` scene build (ground, road, gate, `hollow()` enterable buildings with hinged doors + optional wall `mat`, generator, police station), lights, rain, `colliders` (AABB list, `h` = blocking height), `interactables` (kinds: pickup/doc/car/door/generator/hide), `blob()` contact shadow, `setQuality(q)`, lightning/thunder. Town and forest are delegated: `buildTown` -> Houses.js, `buildForest` -> Vegetation.js (forest is built LAST so it avoids everything).
+- `src/world/Roads.js` road network data (`ROADS`: main/road/lane/trail), ribbon meshes with layered priorities, lamps, utility poles + wires, signs, creek with two bridges, `distToRoad()` / `ZONES` / `roadSamples()` for vegetation and scares. `src/world/Places.js` the 9 expansion places. `NavSystem` (Nav.js) = coarse 1 m outdoor grid + fine 0.25 m patches (town block and every enterable building), bridged through the coarse grid.
 - `src/world/Houses.js` exterior dressing (`dress`: roofs gable/hip/flat/lean, windows glass/broken/boarded/open, porch, chimney, decals, fake boarded door on solid houses) and furnished interiors via local-frame layouts (`ENTER` specs; `H.f/wall/floor/decal/wdecal/item`). `SPECS`, `HIDING` exports. `dressHale()` furnishes the Hale house around its existing objects. Add a house = add an entry to `ENTER` (or `SOLID`).
 - `src/world/Furniture.js` `Merger` (merges parts per material, bakes vertex-colour grime) and `CAT` furniture catalog. `Vegetation.js` tree/bush/grass variants, instanced per 64 m cell. `Tex.js` shared canvas texture helpers.
 - `src/player/Player.js` controller, stamina, flashlight (SpotLight + cookie, `setQuality`, battery flicker).
@@ -80,5 +81,44 @@ World.js, Player.js, Game.js (4 small edits), install.js (1 line), this file.
 - Creature is taller than doorways (visual clipping). Players outside the town grid (back at the car) are chased by straight-line steering only.
 - Difficulty levels from the original brief are not implemented (Director constants are the single place to add them).
 
-## Next
-All four stages are implemented. Suggested: playtest and tune, then difficulty settings, weapons/killable enemy type, Chapter 3 (hospital), save of director state.
+
+## Roadmap (new, from the user's brief): Stages 5-9
+5 Expand the world (DONE) - 6 Building variety & exploration - 7 Loot, medicine & health - 8 Graphics, settings & performance (brightness slider, Low/Medium/High/Ultra) - 9 Expanded story & final ending.
+Rules: one stage per execution, minimal edits, no full-file prints, run npm run build + relevant tests, update this file.
+
+## Stage 5 (expand the world): DONE, not browser-tested
+- World grew from ~200x170 m to ~350x380 m (bounds x +-176, z -282..98). Original town, road and all earlier systems untouched.
+- Road network (Roads.js): 20 roads/trails, one connected system with junctions and 4+ independent loops (alternative routes). Main street junctions with a cross road at z=0; West/East Back Roads and a North Street loop the town; 4 alleys cut through between houses; Hospital Road (N), Mill Road (W), Quarry Road (E, crosses a creek on a bridge), Church Lane (NW), gravel lanes, forest trails (hunter's cabin loop, camp, bunker). South arrival road extended to the checkpoint at z=82.
+- Creek (x=74, N-S, 356 m) with colliders, a road bridge and a footbridge: splits the east side into a bridged area (camp, quarry road, container yard).
+- 9 places (Places.js), each with clearing, patrol nodes, clue/loot: military checkpoint, gas station (+enterable shop), sawmill (+office), church (enterable, pews, confessional hiding place) + graveyard with open grave, hunter's cabin (hidden, wardrobe hiding place), scout camp, container yard (maze corridors), locked hospital (interior reserved for a later chapter, needs `hospitalKey`), bunker hatch (Lazarus Shaft 3).
+- 4 new enterable buildings (church, gasShop, millOffice, cabin) via `enterable()` in Houses.js (reuses exterior dressing + interior layouts); 8 new documents; 6 batteries, 1 battery pack.
+- Vegetation now covers the whole map, avoids roads/trails/clearings, grass grows along roads; trees/bushes cells 110 m (274 instanced meshes). 40 GLB prop placements along roads/places (config); install.js nudges a prop aside or skips it if something already stands there.
+- Navigation: `NavSystem` replaces the single grid; creature reaches all 83 patrol nodes, every item and every place from the arrival road (paths avg ~1.5 ms, max ~30 ms headless). Director spawn/relocation use the larger map; scares' street apparition works on any road.
+- Files created: Roads.js, Places.js. Modified: World.js, Houses.js (exports, `enterable`, `registerBuilding`, `BUILDINGS`), Vegetation.js, Nav.js (`NavSystem`, lazy region fix), Enemy/Director/Scares/Game (nav + spawn tweaks), Player.js (bounds), install.js, Story.js (+8 docs), tools/assets.config.json (+28 placements), manifest.json.
+- Tests: s6 (new, 16 checks: road connectivity/loops, vegetation off roads, places, bounds, navigation reach of all nodes/items/places, prop placements) + all earlier suites updated for the bigger world (s2 8, s3 33, s4 33, smoke 14, itest 15) pass; npm run build passes. Bugs found and fixed on the way: lazy reachable-region snapping returned nothing for the first path; south road overshot the bounds; bunker trail was unconnected; 6 bad prop placements.
+
+## Known risks / bugs (Stage 5)
+- Never viewed in a browser. 274 instanced meshes + 369 static meshes: watch FPS (Stage 8 adds LOD/quality tiers). First thing to cut: counts in Vegetation.js (`spawn` calls, `NG`).
+- The world is flat (no terrain height); the creek is a flat strip with colliders. Roads use polygon offset for layering: check for z-fighting at junctions from a distance.
+- New buildings are mostly single-room placeholders (Stage 6 adds variety); hospital interior and bunker are story hooks for Stage 9. Signposts/places are not yet tied to objectives.
+- Creature relocation band (30-58 m) and patrol picks were tuned for the town; on the big map it can be far from you for long stretches (the director sends it your way after 45-110 s).
+- Fine nav patches exist only for the town and enterable buildings; props placed at runtime by install.js are not in the nav grids (they are small).
+
+## Stage 6 (building variety & exploration): DONE, not browser-tested
+- Floor heights (new): `world.surfaces` + `World.floorY(x,z,y)` (ramps and slabs, step-up limit 0.75 m); `Player.ground` follows stairs and floors and falls off edges; colliders may carry `y0` (base height): the player ignores colliders above/below him, the creature ignores `y0 > 1` colliders (NavGrid, pushOut, hasLOS) and cannot see or hit a player at y > 1.4 (it still hears him and investigates below).
+- Houses.js: `buildStorey` (upper-floor slab with stairwell, 14-step staircase, banister, railings, walkable surfaces), `H.level(base)` to furnish upper floors, partitions stop under the floor above, second window row when `storeys === 2`, `H.pos`/`H.interact`, `FLOOR = 3.1`.
+- Buildings.js (new): 9 buildings along West/East Back Road, doors facing the road: general store, pharmacy (locked), Marsh two-storey house, garage (locked), small cottage (west); diner, doctor's house (large, multi-room, locked), Keller two-storey house, radio shack (east). Footprints 6x5 to 14x10, flat/hip/gable/lean roofs, porches, tints; every interior differs; 9 new furniture types in `CAT` (stool, booth, register, workbench, metal shelf, tyres, drum, radio, medicine cabinet, car). Short driveway lanes (`drive_*`) join them to the roads; scout trail rerouted between the east buildings.
+- Locks and puzzles: diner register -> `pharmacyKey` -> pharmacy (`doctorKey`, 2 medkits, battery pack, log) -> doctor's house (file with the Lazarus/Subject 31 story hook, medkit). Keller house upstairs -> `garageKey` -> garage (battery pack, mechanic's log). Radio shack: the radio needs one of YOUR batteries (consumed once, remembered in `taken`), plays `radioMessage` and its noise (radius 28) draws the creature. Hospital stays locked (no `hospitalKey` exists yet).
+- Content: 9 new documents, 3 keys (with models/names/glow), 10 batteries, 2 battery packs, 3 medkits, 3 more hiding wardrobes (Marsh, doctor's house, Keller; ground floor only).
+- Tests: s7 (new, 22 checks): variety, no building on a road/overlapping, stairs rise 0 -> 3.1, real Player climbs/descends smoothly and is kept in by railings, collider base heights, creature below cannot see or hit a player upstairs, all upstairs items reachable from the landing, stair foot reachable from the road, key chain solves in order, radio logic. Earlier suites updated for the bigger world and pass (s6 16, s4 33, s3 33, s2 8, smoke 14, itest 15); npm run build passes. Bug found and fixed: TV stands blocked the stair entrances.
+- Files created: Buildings.js. Modified: Game.js (radio), Enemy.js, Nav.js, Player.js, Story.js (9 docs + key names), Houses.js, Items.js (key models), Places.js, Roads.js, World.js (floorY), tools/assets.config.json (one sedan moved), manifest.json.
+
+## Known risks / bugs (Stage 6)
+- Not seen in a browser. Static meshes grew from 369 to 578 (each building adds exterior/interior/wall meshes): the first thing for Stage 8 to profile (merge hollow walls, LOD, culling).
+- The creature stays on the ground floor, so upper floors act as a partial refuge (it hears you and waits below). If that feels too safe: let it follow onto stairs (needs vertical navigation) or add a noise penalty upstairs.
+- Loot (batteries, packs, medkits) was placed by hand for exploration; Stage 7 must rebalance it.
+- Upstairs rooms are all reached through one staircase per house; no attic/basement, no second storey on shops.
+- Long paths now peak at ~50 ms (headless) for far cross-map routes.
+
+## Next: STAGE 7 - Loot, medicine & health system
+Add survival items with recognizable 3D models (medical kits already exist: `inv.medkits`, +40 health via `Game.useMedkit`; add bandages, pain relief, other health supplies, more battery/supply types), balanced loot spawning (not random everywhere; reuse the placed item points and loot tables per building type), healing amounts per item type, useful pickup feedback (reuse `pickupFx`, toasts, glow), prevention of over-healing and inventory exploits, full integration with the existing inventory, UI (`UI.showInventory`) and save/load (`Game.save`, `inv` object). Do not create a second inventory or health system.
