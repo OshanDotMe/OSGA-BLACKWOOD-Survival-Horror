@@ -70,10 +70,46 @@ export const DOCS = {
   bunkerPlaque: {
     title: 'Plaque on the hatch',
     text: 'RESTRICTED\nLAZARUS ACCESS SHAFT 3\nAuthorised personnel only.\n\nScratched underneath, from the other side: "WE ARE STILL HERE".'
+  },
+  storeLedger: {
+    title: 'General store ledger',
+    text: 'Oct 14. Sold out of candles, batteries and bottled water by noon: half the street bought the same things.\n\nMrs. Marsh paid for her husband\'s medicine in advance and asked me to hold it if he did not come home. Mr. Keller bought six padlocks. Nobody would say what they were afraid of.'
+  },
+  dinerNote: {
+    title: 'Waitress\'s note',
+    text: 'Three men in grey coats sat at the end of the counter, ordered nothing and watched the hospital road all night. One asked whether the pharmacy kept its sedatives under lock.\n\nI put the pharmacy key back in the register, where Dr. Voss likes it.'
+  },
+  pharmacyLog: {
+    title: 'Dispensing log',
+    text: 'Oct 12-14: sedatives, 300 doses, signed for by Dr. E. Voss \"for the clinic\". Restraint straps, 31.\n\nDr. Voss left the key to his house with me and said: \"If I am not back by Friday, burn what is in the study.\" I did not understand him.'
+  },
+  doctorFile: {
+    title: 'Dr. Voss, private file',
+    text: 'PROJECT LAZARUS has not failed. The subjects do not die; they are kept.\n\nSubject 31 arrived six years ago, a boy looking for the church woods who heard the thing below and answered it. He is not alive and he is not dead. The Entity speaks through him now.\n\nDo not let anyone follow the quarry road to Shaft 3. -- E.V.'
+  },
+  marshDiary: {
+    title: 'Mrs. Marsh\'s diary',
+    text: 'Oct 14. Thomas came home from the clinic and would not take off his coat. He stood in the yard all night facing the church.\n\nAt dawn he asked why I was afraid of the humming. I could not hear anything. Then I could.'
+  },
+  garageLog: {
+    title: 'Mechanic\'s log',
+    text: 'Oct 14: three vans, tyres packed with quarry dust. The driver paid cash and asked for the service road to Shaft 3. I told him it was closed. He said that was the point.\n\nOct 15, dawn: the vans came back empty, back doors open, engines still running.'
+  },
+  kellerLetter: {
+    title: 'Unsent letter',
+    text: 'We are leaving at first light. Walter locked the garage so the neighbours cannot take the van, and I hid the key in the study.\n\nIf you read this, do not come to Blackwood. The streets are quiet, but the quiet is listening.'
+  },
+  cottageNote: {
+    title: 'Old Hennessy\'s note',
+    text: 'They tell me to go to the shelter. I told them I have lived here forty years and nothing living has ever frightened me.\n\nIt is the things that are not alive that I keep an eye on.'
+  },
+  radioMessage: {
+    title: 'Radio, on a loop',
+    text: 'Static, then a flat voice: \"Lazarus Control to all stations. Shaft 3 containment is breached. Do not use lights below ground. The residents of Blackwood are to be treated as Class 4.\n\nRepeat: they respond to sound, not to sight. Stay quiet. Stay away from the quarry yard.\"\n\nThe loop restarts.'
   }
 };
 
-export const ITEMS = { houseKey: 'Hale house key', fuse: 'Generator fuse' };
+export const ITEMS = { houseKey: 'Hale house key', fuse: 'Generator fuse', pharmacyKey: 'Pharmacy key', doctorKey: "Doctor's house key", garageKey: 'Garage key' };
 
 export const CHAPTERS = {
   1: { title: 'Chapter 1', sub: 'The Arrival' },

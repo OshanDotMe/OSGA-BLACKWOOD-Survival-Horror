@@ -3,6 +3,7 @@ import { Merger, addParts, CAT } from './Furniture.js';
 import { hex } from './Tex.js';
 import { style, enterable, HIDING } from './Houses.js';
 import { ZONES } from './Roads.js';
+import { buildBuildings } from './Buildings.js';
 
 // Explorable places of the expanded world. Each is placed off the road network (see Roads.js), keeps vegetation out of its clearing,
 // adds patrol nodes for the creature and carries its own story clue (documents live in Story.js).
@@ -37,6 +38,7 @@ function checkpoint(world, st) {
   K.done('checkpoint');
   world.addItem({ id: 'checkpointLog', item: 'doc', doc: 'checkpointLog', x: -12, y: .95, z: 76, label: 'Read the log' });
   world.addItem({ id: 'b_check', item: 'battery', x: 12, y: .18, z: 80.6, label: 'Pick up battery' });
+  world.lootSlot('checkpoint', 'outdoor', -10.9, .95, 76.6); world.lootSlot('checkpoint', 'outdoor', 10.5, .18, 79);
   zone(0, 80, 22); node(world, 0, 74);
 }
 
@@ -54,6 +56,7 @@ function gasStation(world, st) {
     H.decal('blood', 2, 1.4, .3, 1, .7); H.decal('blood', 3.2, .2, 1.2, .8, .6);
     H.item('receipt', 'doc', 'receipt', -3.3, .98, -1.3, 'Read the receipt'); H.item('pack_gas', 'batteryPack', null, -3.3, .98, .5, 'Take the battery pack'); H.item('b_gas', 'battery', null, 1, .18, .7, 'Pick up battery');
   } });
+  world.lootSlot('gas', 'outdoor', 52, .18, 16.8);
   zone(50, 18, 26); node(world, 50, 14); node(world, 56, 22);
 }
 
@@ -68,6 +71,7 @@ function sawmill(world, st) {
     H.f('desk', -1.8, -.5, PI / 2); H.f('chair', -1, -.5, -PI / 2); H.f('cabinet', -2.9, 1.9, PI / 2); H.f('bookshelf', .5, -2.55, 0); H.f('papers', 0, 1, 0); H.f('papers', -1.5, 1.3, 0.4);
     H.decal('blood', -.4, 1.1, .5, .9, .6); H.item('foremanNote', 'doc', 'foremanNote', -1.8, .83, -.5, 'Read the note'); H.item('b_mill', 'battery', null, 1.4, .18, 1.2, 'Pick up battery');
   } });
+  world.lootSlot('sawmill', 'outdoor', -118, .18, 21);
   zone(-128, 18, 28); node(world, -125, -8); node(world, -130, 26); node(world, -112, 16);
 }
 
@@ -77,7 +81,7 @@ function church(world, st) {
     H.f('table', -8, 0, PI / 2, { w: 2.2, d: .7 }); H.f('candles', -8, -.8, 0); H.f('candles', -8, .8, 0); H.f('drawer', -7.6, -2.8, PI / 2, { w: .6, d: .5 }); H.f('cross', -8.8, 0, PI / 2);
     H.f('rug', 6, 0, 0, { w: 4, d: 1.2, color: hex('#3a1818') });
     for (let k = 0; k < 8; k++) H.decal('blood', 7.5 - k * 2.1, (k % 2 ? .3 : -.3), k * .9, .9, .6);
-    H.decal('blood', -7, 0, .4, 1.6, 1.2); H.item('churchRegister', 'doc', 'churchRegister', -8, .85, 0, 'Read the register'); H.item('b_church', 'battery', null, -6.8, .18, 3.3, 'Pick up battery');
+    H.decal('blood', -7, 0, .4, 1.6, 1.2); H.item('churchRegister', 'doc', 'churchRegister', -8, .85, 0, 'Read the register'); H.item('b_church', 'battery', null, -6.8, .18, 3.3, 'Pick up battery'); H.loot('residential', -5.5, .18, 2.5);
   } });
   const K = kit(world, st), cx = -80, cz = -168, stone = hex('#5a5850');
   K.P([['b', [3.2, 12, 3.2], [cx + 6, 6, cz - 6.7], stone], ['c', [0, 2.6, 4.6, 4], [cx + 6, 14.3, cz - 6.7], C.dark, [0, PI / 4, 0]]]); K.col(cx + 6, cz - 6.7, 3.2, 3.2, 12);
@@ -97,6 +101,7 @@ function church(world, st) {
   K.done('church');
   plate(world, ['ST. AGNES', 'Sunday 9 am'], cx + 9.3, 2.4, cz + 6.2, 2.2, 1.1, PI / 2, '#2a2218');
   HIDING.push({ id: 'confessional', x: cx - 6.5, z: cz - 3.9, w: 1.2, d: 1.2, exit: { x: cx - 5.2, z: cz - 3.9 }, label: 'Hide in the confessional' });
+  world.lootSlot('church', 'outdoor', -84, .18, -150);
   zone(-80, -162, 40); zone(-98, -141, 18); node(world, -64, -168); node(world, -98, -141);
 }
 
@@ -104,7 +109,7 @@ function cabin(world, st) {
   enterable(world, { id: 'cabin', cx: -110, cz: -70, w: 6, d: 5, h: 3.2, door: 'e', tint: 1, roof: 'gable', seed: 5, lay: H => {
     H.f('bed', -1.9, -1.35, PI / 2, { c: hex('#3a3a2a') }); H.f('counter', -2.4, 1.5, PI / 2); H.f('table', .4, 1.2, 0, { w: 1, d: .8 }); H.f('chair', .4, .2, 0); H.f('drawer', 1.8, -2.1, 0, { w: .8, d: .45 });
     H.f('rug', .5, -.4, 0, { w: 1.6, d: 1.1, color: hex('#2a3a2a') }); H.f('papers', .4, 1.2, 0, { y: .8 }); H.decal('blood', 2.2, .1, .6, .9, .6);
-    H.item('hunterJournal', 'doc', 'hunterJournal', .4, .83, 1.2, 'Read the journal'); H.item('b_cabin', 'battery', null, 1.3, .18, -.8, 'Pick up battery');
+    H.item('hunterJournal', 'doc', 'hunterJournal', .4, .83, 1.2, 'Read the journal'); H.item('b_cabin', 'battery', null, 1.3, .18, -.8, 'Pick up battery'); H.loot('residential', 1.8, .18, 1.9);
   } });
   HIDING.push({ id: 'wardrobe_cabin', x: -110.2, z: -71.85, w: 1.6, d: .9, exit: { x: -110.2, z: -70.8 }, label: 'Hide in the wardrobe' });
   zone(-108, -70, 14); node(world, -100, -70);
@@ -119,6 +124,7 @@ function camp(world, st) {
   K.col(88, -44, .8, .5, .45); K.done('camp');
   world.addItem({ id: 'campNote', item: 'doc', doc: 'campNote', x: 81.5, y: .5, z: -44.5, label: 'Read the notebook' });
   world.addItem({ id: 'b_camp', item: 'battery', x: 88, y: .55, z: -44, label: 'Pick up battery' });
+  world.lootSlot('camp', 'outdoor', 87, .5, -48.4); world.lootSlot('camp', 'outdoor', 80, .18, -49.6);
   zone(cx, cz, 18); node(world, cx, cz);
 }
 
@@ -132,6 +138,7 @@ function containerYard(world, st) {
   K.done('containers');
   world.addItem({ id: 'manifest', item: 'doc', doc: 'manifest', x: 105, y: .2, z: -150.5, label: 'Read the manifest' });
   world.addItem({ id: 'b_yard', item: 'battery', x: 96, y: .18, z: -144.5, label: 'Pick up battery' });
+  world.lootSlot('yard', 'outdoor', 98, .18, -135.5); world.lootSlot('yard', 'outdoor', 108, .18, -151);
   zone(106, -146, 30); node(world, 105, -128); node(world, 105, -142);
 }
 
@@ -149,6 +156,7 @@ function hospital(world, st) {
   for (let i = 0; i < 6; i++) for (const sx of [-1, 1]) { const x = cx + sx * (6 + i * 2.8); K.P([['b', [.1, .01, 5], [x, .03, cz + d / 2 + 4.5], hex('#9a9a90')]]); }
   for (const [x, z, ry] of [[4, -258, .05], [26, -260, -.1]]) { K.P([['b', [2.4, 2.2, 5.2], [x, 1.3, z], hex('#8a8880'), [0, ry, 0]], ['b', [2.42, .3, 5.22], [x, 1.5, z], C.red, [0, ry, 0]], ['b', [2.3, .8, .1], [x, 1.9, z + 2.6], C.dark, [0, ry, 0]]]); K.col(x, z, 2.6, 5.4, 2.2); }
   K.done('hospital'); plate(world, ['BLACKWOOD', 'GENERAL HOSPITAL'], cx, 7.4, cz + d / 2 + .1, 8, 1.6, 0, '#1c2a44');
+  world.lootSlot('hospital', 'outdoor', 9, .18, -256);
   zone(cx, -262, 40); node(world, cx, -254);
 }
 
@@ -164,4 +172,5 @@ function bunker(world, st) {
 export function buildPlaces(world) {
   const st = style();
   for (const f of [checkpoint, gasStation, sawmill, church, cabin, camp, containerYard, hospital, bunker]) f(world, st);
+  buildBuildings(world);   // Stage 6: shops, garage, houses with upper floors along the back roads
 }

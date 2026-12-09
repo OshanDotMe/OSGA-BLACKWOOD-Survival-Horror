@@ -19,7 +19,7 @@ function segHitsAABB(x0, z0, x1, z1, c) {
 export function hasLOS(colliders, ax, az, bx, bz) {
   const minX = Math.min(ax, bx), maxX = Math.max(ax, bx), minZ = Math.min(az, bz), maxZ = Math.max(az, bz);
   for (const c of colliders) {
-    if (c.h < 1.8) continue;
+    if (c.h < 1.8 || c.y0 > 1) continue;
     if (minX > c.maxX || maxX < c.minX || minZ > c.maxZ || maxZ < c.minZ) continue;
     if (segHitsAABB(ax, az, bx, bz, c)) return false;
   }
@@ -29,7 +29,7 @@ export function hasLOS(colliders, ax, az, bx, bz) {
 // Push a circle out of every blocking collider (same rule the player uses).
 export function pushOut(pos, r, colliders, minH = 0.5) {
   for (const c of colliders) {
-    if (c.h < minH) continue;
+    if (c.h < minH || c.y0 > 1) continue;   // upper-floor colliders do not exist for a creature on the ground floor
     const nx = Math.max(c.minX, Math.min(pos.x, c.maxX));
     const nz = Math.max(c.minZ, Math.min(pos.z, c.maxZ));
     const dx = pos.x - nx, dz = pos.z - nz, d2 = dx * dx + dz * dz;
@@ -53,7 +53,7 @@ export class NavGrid {
     const n = this.nx * this.nz;
     this.blocked = new Uint8Array(n); this.dyn = new Uint8Array(n);
     this.g = new Float32Array(n); this.came = new Int32Array(n); this.stamp = new Int32Array(n); this.closed = new Int32Array(n); this.gen = 0;
-    for (const c of colliders) { if (c.h >= 0.5 && !skip.has(c)) this.cells(c, radius, i => { this.blocked[i] = 1; }); }
+    for (const c of colliders) { if (c.h >= 0.5 && !(c.y0 > 1) && !skip.has(c)) this.cells(c, radius, i => { this.blocked[i] = 1; }); }
     this.main = new Uint8Array(n); this.dirty = true;
   }
   // the connected walkable region around the road: goals are snapped into it, so unreachable furniture pockets never trap a search

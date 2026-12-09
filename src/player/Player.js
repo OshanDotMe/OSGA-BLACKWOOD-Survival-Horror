@@ -79,13 +79,16 @@ export class Player {
     if (this.sprinting) this.stamina = Math.max(0, this.stamina - 18 * dt);
     else this.stamina = Math.min(100, this.stamina + (moving ? 8 : 14) * dt);
 
-    // jump and gravity
+    // jump and gravity; ground height comes from the world (stairs and upper floors), 0 outdoors
+    const gy = this.ground ? this.ground(this.pos.x, this.pos.z, this.pos.y) : 0;
+    if (this.pos.y - gy > 0.6) this.onGround = false;
+    else if (this.onGround && this.pos.y > gy) this.pos.y = gy;   // stay on the stairs on the way down
     if (k.Space && this.onGround && !this.crouch && this.stamina >= 10 && !this.exhausted) {
       this.vy = 4.6; this.onGround = false; this.stamina -= 10;
     }
     this.vy -= 14 * dt;
     this.pos.y += this.vy * dt;
-    if (this.pos.y <= 0) { this.pos.y = 0; this.vy = 0; this.onGround = true; }
+    if (this.pos.y <= gy) { this.pos.y = gy; this.vy = 0; this.onGround = true; }
 
     // head bob and footsteps
     const targetEye = this.crouch ? 1.05 : 1.7;
@@ -125,7 +128,7 @@ export class Player {
     p.x = Math.max(BOUNDS.minX, Math.min(BOUNDS.maxX, p.x));
     p.z = Math.max(BOUNDS.minZ, Math.min(BOUNDS.maxZ, p.z));
     for (const c of this.colliders) {
-      if (p.y > c.h) continue;
+      if (p.y > c.h || p.y < (c.y0 || 0) - 0.4) continue;   // y0: base height of upper-floor colliders
       const nx = Math.max(c.minX, Math.min(p.x, c.maxX));
       const nz = Math.max(c.minZ, Math.min(p.z, c.maxZ));
       const dx = p.x - nx, dz = p.z - nz, d2 = dx * dx + dz * dz;
