@@ -111,7 +111,7 @@ export class Enemy {
     this.cool -= dt; this.atk = Math.max(0, this.atk - dt);
     this.speedNow = 0;
 
-    const los = hasLOS(this.colliders, this.pos.x, this.pos.z, p.x, p.z);
+    const upstairs = p.y > 1.4, los = !upstairs && hasLOS(this.colliders, this.pos.x, this.pos.z, p.x, p.z);   // it cannot see through a floor
     let sees = false, heard = false;
     if (!c.hidden && los) {
       const range = (c.flashOn ? cfg.view : cfg.dark) * (c.crouch ? 0.6 : 1);
@@ -148,7 +148,7 @@ export class Enemy {
           if (this.lost > 3.5) { this.state = 'search'; this.searchT = cfg.searchTime; this.plan = null; break; }
         }
         this.goTo(this.target.x, this.target.z, cfg.chase, dt);
-        if (!c.hidden && dist < cfg.attackRange && this.cool <= 0) { this.cool = 1.6; this.atk = 0.45; out.hit = cfg.damage; }
+        if (!c.hidden && dist < cfg.attackRange && this.cool <= 0 && p.y < 1.4) { this.cool = 1.6; this.atk = 0.45; out.hit = cfg.damage; }
         break;
       }
       case 'search': {

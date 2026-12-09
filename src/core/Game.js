@@ -15,6 +15,7 @@ import { buildHiding } from '../enemies/Hiding.js';
 import { Save } from '../save/Save.js';
 import { Story, DOCS, ITEMS, CHAPTERS } from '../story/Story.js';
 import { GLOW } from '../world/Items.js';
+import { SUPPLY, BATTERY_CAP, supplyCount, canCarry, addSupply, useSupply, quickHeal, migrateInv, tick as supplyTick } from './Supplies.js';
 
 const LIVE = ['playing', 'reading', 'inventory', 'hidden'];
 
@@ -35,12 +36,13 @@ export class Game {
     this.world = new World(this.scene, this.renderer);
     buildHiding(this.world);
     this.player = new Player(this.camera, this.world.colliders);
+    this.player.ground = (x, z, y) => this.world.floorY(x, z, y);
     this.audio = new AudioSys();
     this.enemyAudio = new EnemyAudio(this.audio);
     this.ambience = new Ambience(this.audio); this.director = new Director(this); this.scares = new Scares(this);
     this.nav = null; this.navDoor = {};
     this.story = new Story();
-    this.inv = { batteries: 1, medkits: 0, items: [], docs: [] };
+    this.inv = { batteries: 1, items: [], docs: [], supplies: {} };
     this.taken = new Set(); this.opened = new Set(); this.unlocked = new Set();
     this.enemies = []; this.hiddenIn = null; this.prePause = 'playing';
     this.noiseBoost = 0; this.threat = 0; this.shake = 0;
@@ -70,6 +72,7 @@ export class Game {
       this.player.keys[e.code] = true;
       if (e.code === 'KeyF' && this.state === 'playing' && this.player.toggleFlash()) { this.audio.click(); this.noiseBoost = Math.max(this.noiseBoost, 3); }
       if (e.code === 'KeyE') this.onInteract();
+      if (e.code === 'KeyH' && ['playing', 'inventory', 'hidden'].includes(this.state)) this.quickHeal();
       if (e.code === 'Tab') this.toggleInventory();
     });
     addEventListener('keyup', e => { this.player.keys[e.code] = false; });
@@ -89,7 +92,7 @@ export class Game {
     this.audio.start(); this.enemyAudio.reset(); this.overlay.reset();
     const data = load ? Save.read() : null;
     this.clearEnemies(); this.ensureNav(); this.director.reset(); this.scares.reset(); this.ambience.reset();
-    this.story.reset(); this.inv = { batteries: 1, medkits: 0, items: [], docs: [] };
+    this.story.reset(); this.inv = { batteries: 1, items: [], docs: [], supplies: {} }; this.regen = null; this.useCd = 0;
     this.taken = new Set(); this.opened = new Set(); this.unlocked = new Set();
     this.hiddenIn = null; this.noiseBoost = 0; this.threat = 0;
     this.world.resetState(); this.audio.hum(false);
@@ -98,7 +101,7 @@ export class Game {
     p.pos.set(0, 0, 44); p.yaw = Math.PI; p.pitch = 0;
     if (data) {
       p.pos.set(...data.pos); p.yaw = data.yaw; p.health = data.health; p.battery = data.battery;
-      this.inv = { batteries: data.inv.batteries ?? 1, medkits: data.inv.medkits || 0, items: data.inv.items || [], docs: data.inv.docs || [] };
+      this.inv = migrateInv(data.inv); this.regen = data.regen || null;
       this.story.load(data.story);
       (data.taken || []).forEach(id => { this.taken.add(id); this.world.setActive(id, false); });
       (data.opened || []).forEach(id => { this.opened.add(id); this.world.setDoor(id, true, true); });
@@ -119,7 +122,7 @@ export class Game {
     const p = this.player;
     return Save.write({
       pos: [p.pos.x, p.pos.y, p.pos.z], yaw: p.yaw, health: p.health, battery: p.battery,
-      inv: this.inv, story: this.story.serialize(),
+      inv: this.inv, regen: this.regen, story: this.story.serialize(),
       taken: [...this.taken], opened: [...this.opened], unlocked: [...this.unlocked]
     });
   }
@@ -157,15 +160,13 @@ export class Game {
   pickupFx(it) {   // sparks in the item's colour plus a sound that suits it
     this.world.spark(it.pos.x, it.pos.y + 0.05, it.pos.z, GLOW[it.item || 'doc']);
     if (it.item === 'houseKey' || it.item === 'fuse') { this.audio.burst(3400, 0.1, 0.25); setTimeout(() => this.audio.burst(4200, 0.08, 0.2), 90); }
-    else if (it.item === 'medkit') this.audio.burst(800, 0.25, 0.3);
+    else if (SUPPLY[it.item]) this.audio.burst(...SUPPLY[it.item].sound);
     else if (it.item === 'batteryPack') this.audio.burst(1400, 0.15, 0.3);
   }
 
-  useMedkit() {
-    if (!(this.inv.medkits > 0) || this.player.health >= 100) return;
-    this.inv.medkits--; this.player.health = Math.min(100, this.player.health + 40);
-    this.audio.burst(700, 0.35, 0.25); this.ui.toast('Used a medkit (+40 health)'); this.ui.hud(this.player);
-  }
+  useSupply(id) { return useSupply(this, id); }
+  quickHeal() { return quickHeal(this); }
+  useMedkit() { return useSupply(this, 'medkit'); }
 
   useBattery() {
     if (this.inv.batteries < 1) return;
@@ -237,10 +238,11 @@ export class Game {
     const f = this.story.flags;
     switch (it.kind) {
       case 'pickup':
+        if (!canCarry(this.inv, it.item)) { this.audio.locked(); this.ui.toast(SUPPLY[it.item] ? `You cannot carry any more ${SUPPLY[it.item].name.toLowerCase()}` : 'You cannot carry any more batteries'); return; }   // it stays where it is
         this.world.setActive(it.id, false); this.taken.add(it.id); this.audio.pickup(); this.noiseBoost = Math.max(this.noiseBoost, 5);
-        if (it.item === 'battery') { this.inv.batteries++; this.ui.toast('Picked up a battery'); }
-        else if (it.item === 'batteryPack') { this.inv.batteries += 2; this.ui.toast('Picked up a battery pack (+2 batteries)'); }
-        else if (it.item === 'medkit') { this.inv.medkits = (this.inv.medkits || 0) + 1; this.ui.toast('Picked up a medkit (use it from the inventory)'); }
+        if (it.item === 'battery') { this.inv.batteries++; this.ui.toast(`Picked up a battery (${this.inv.batteries}/${BATTERY_CAP})`); }
+        else if (it.item === 'batteryPack') { this.inv.batteries += 2; this.ui.toast(`Picked up a battery pack (+2 batteries, ${this.inv.batteries}/${BATTERY_CAP})`); }
+        else if (SUPPLY[it.item]) { const sp = SUPPLY[it.item]; addSupply(this.inv, it.item); this.ui.toast(`Picked up: ${sp.name} (${sp.desc}) [${supplyCount(this.inv, it.item)}/${sp.cap}] - press H to heal`); }
         else { this.inv.items.push(it.item); this.ui.toast('Picked up: ' + ITEMS[it.item]); }
         this.pickupFx(it);
         if (it.item === 'houseKey') f.key = true;
@@ -258,6 +260,11 @@ export class Game {
         break;
       case 'door': this.useDoor(this.world.doors[it.doorId]); break;
       case 'generator': this.useGenerator(); break;
+      case 'radio':   // a puzzle: the set is dead until you give it one of your batteries; the noise carries
+        if (this.taken.has(it.id)) this.ui.toast('The radio only hisses now.');
+        else if (this.inv.batteries > 0) { this.inv.batteries--; this.taken.add(it.id); this.audio.burst(3000, 0.5, 0.4); this.makeNoise(it.pos.x, it.pos.z, 28); this.readDoc('radioMessage'); }
+        else { this.audio.locked(); this.ui.toast('The radio is dead. It needs a battery.'); }
+        break;
       case 'hide': this.enterHiding(it.spot); break;
     }
   }
@@ -313,7 +320,7 @@ export class Game {
   }
 
   die() {
-    this.state = 'dead';
+    this.state = 'dead'; this.regen = null;
     this.ui.showDoc(null); this.ui.showInventory(false); this.ui.prompt(''); this.overlay.setHidden(false);
     document.exitPointerLock();
     this.overlay.showDeath();
@@ -384,7 +391,7 @@ export class Game {
       this.ui.prompt('Leave hiding spot'); this.ui.hud(pl);
     }
     if (LIVE.includes(this.state)) {
-      this.updateEnemies(dt);
+      this.updateEnemies(dt); supplyTick(this, dt);
       this.director.update(dt); this.scares.update(dt);
       const hunting = this.enemies.some(e => e.state === 'chase' || e.state === 'investigate' || e.state === 'search');
       this.ambience.update(dt, this.player.pos.x, this.player.pos.z, hunting, this.director.intensity, inAnyHouse(this.player.pos.x, this.player.pos.z));
