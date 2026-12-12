@@ -20,6 +20,8 @@ input[type=range]{accent-color:var(--rust)}
 #objective{position:absolute;top:22px;left:26px;max-width:380px;color:var(--bone);opacity:.8;font-style:italic;text-shadow:0 1px 4px #000}
 #prompt{position:absolute;left:50%;top:58%;transform:translateX(-50%);color:var(--bone);text-shadow:0 1px 6px #000}
 #toast{position:absolute;left:50%;bottom:90px;transform:translateX(-50%);color:var(--moss);text-shadow:0 1px 6px #000}
+#supplies{position:absolute;right:26px;bottom:24px;display:flex;gap:14px;font-size:13px;color:var(--bone);text-shadow:0 1px 4px #000}
+#supplies span{opacity:.85}#supplies span.none{opacity:.3}#supplies small{color:var(--dim)}
 #bars{position:absolute;left:26px;bottom:24px;display:flex;flex-direction:column;gap:7px;width:190px}
 .bar{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--dim)}
 .bar span{width:58px}

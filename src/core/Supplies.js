@@ -66,6 +66,7 @@ export function quickHeal(game) {
 export function tick(game, dt) {
   if (game.useCd > 0) game.useCd -= dt;
   const r = game.regen; if (!r) return;
-  game.player.health = Math.min(100, game.player.health + r.rate * dt); r.left -= dt;
-  if (r.left <= 0 || game.player.health >= 100) { game.regen = null; if (game.ui) game.ui.toast('The painkillers wear off'); }
+  const d = Math.min(dt, r.left);   // never heal more than the item's total, even on a long frame
+  game.player.health = Math.min(100, game.player.health + r.rate * d); r.left -= dt;
+  if (r.left <= 0 || game.player.health >= 100) { game.regen = null; if (game.ui) { game.ui.toast('The painkillers wear off'); if (game.ui.refreshInventory) game.ui.refreshInventory(); } }
 }

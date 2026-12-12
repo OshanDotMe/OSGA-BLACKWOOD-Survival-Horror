@@ -1,4 +1,5 @@
 import { Save } from '../save/Save.js';
+import { SUPPLY, supplyCount } from '../core/Supplies.js';
 
 const $ = id => document.getElementById(id);
 
@@ -62,22 +63,41 @@ export class UI {
 
   hud(p) {
     $('hp').style.width = p.health + '%'; $('st').style.width = p.stamina + '%'; $('bt').style.width = p.battery + '%';
+    this.supplyHud();
   }
+
+  supplyHud() {   // always-visible supply counts (from SUPPLY and game.inv); redrawn only when something changed
+    const inv = this.g.inv; if (!inv) return;
+    const key = Object.keys(SUPPLY).map(id => supplyCount(inv, id)).join(',') + '|' + inv.batteries;
+    if (key === this._sk) return; this._sk = key;
+    const box = $('supplies'); box.innerHTML = '';
+    for (const [id, sp] of Object.entries(SUPPLY)) {
+      const n = supplyCount(inv, id), sEl = document.createElement('span');
+      sEl.textContent = `${sp.name} ${n}`; if (!n) sEl.className = 'none'; box.appendChild(sEl);
+    }
+    const h = document.createElement('small'); h.textContent = '[H] heal  [Tab] inventory'; box.appendChild(h);
+  }
+
+  refreshInventory() { if (this._inv) this.showInventory(true, ...this._inv); }   // keeps the open inventory in step after using a supply
 
   showDoc(doc) { if (doc) { $('doc').querySelector('h2').textContent = doc.title; $('doc').querySelector('p').textContent = doc.text; } this.show('doc', !!doc); }
 
   showInventory(on, inv, docs, itemNames) {
     this.show('inventory', on);
-    if (!on) return;
+    if (!on) { this._inv = null; return; }
+    this._inv = [inv, docs, itemNames];
     const items = $('invItems'); items.innerHTML = '';
     const b = document.createElement('button');
     b.textContent = `Battery x${inv.batteries} (use)`; b.disabled = inv.batteries < 1 || this.g.player.battery > 95;
     b.onclick = () => { this.g.useBattery(); this.showInventory(true, inv, docs, itemNames); };
     items.appendChild(b);
-    const mk = document.createElement('button');
-    mk.textContent = `Medkit x${inv.medkits || 0} (use, +40 health)`; mk.disabled = !(inv.medkits > 0) || this.g.player.health >= 100;
-    mk.onclick = () => { this.g.useMedkit(); this.showInventory(true, inv, docs, itemNames); };
-    items.appendChild(mk);
+    for (const [id, sp] of Object.entries(SUPPLY)) {   // one button per supply type, straight from the SUPPLY table
+      const n = supplyCount(inv, id), mk = document.createElement('button');
+      mk.textContent = `${sp.name} x${n}/${sp.cap} (use, ${sp.desc})`;
+      mk.disabled = n < 1 || 100 - this.g.player.health < sp.minMissing || !!(sp.over && this.g.regen);
+      mk.onclick = () => { this.g.useSupply(id); };
+      items.appendChild(mk);
+    }
     inv.items.forEach(id => {
       const x = document.createElement('button'); x.textContent = itemNames[id] || id; x.disabled = true;
       items.appendChild(x);

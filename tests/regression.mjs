@@ -163,6 +163,20 @@ await test('refreshInventory re-renders the open inventory after use and does no
   g.inv.supplies.bandage = 1; ui.refreshInventory(); ok(/Bandage x1\//.test(buttons().find(b => /^Bandage/.test(b.textContent)).textContent));
   ui.showInventory(false); els.invItems.children = []; ui.refreshInventory(); eq(buttons().length, 0, 'closed inventory must not re-render');
 });
+await test('HUD supply strip: one entry per SUPPLY, dimmed when empty, redrawn only on change', () => {
+  const g = mkGame(); g.player.battery = 100; g.inv.supplies = { bandage: 2 }; g.player.stamina = 100; const ui = mkUI(g);
+  ui.hud(g.player); const box = els.supplies; eq(box.children.length, Object.keys(SUPPLY).length + 1, 'entries + hint');
+  ok(/Bandage 2/.test(box.children[0].textContent) && box.children[0].className !== 'none'); ok(box.children.some(c => c.className === 'none'), 'empty ones dimmed'); ok(/\[H\]/.test(box.children[box.children.length - 1].textContent));
+  const first = box.children[0]; ui.hud(g.player); ok(box.children[0] === first, 'no redraw when nothing changed');
+  g.inv.supplies.bandage = 3; ui.hud(g.player); ok(/Bandage 3/.test(box.children[0].textContent), 'redrawn on change');
+});
+await test('index.html and styles define the supply strip', () => { ok(/id="supplies"/.test(read('index.html'))); ok(/#supplies\{/.test(read('src/styles.css'))); });
+await test('starter supplies near the arrival road, and supply glows are enlarged', () => {
+  const w = read('src/world/World.js'); ok(/id: 'start_bandage', item: 'bandage'/.test(w)); ok(/id: 'start_food', item: 'cannedFood'/.test(w));
+  ok(/const big = !!SUPPLY\[item\]/.test(w)); ok(/g\.big \? 20 : 12/.test(w), 'longer glow range');
+  for (const m of w.matchAll(/id: 'start_[a-z]+', item: '(\w+)', x: (-?[\d.]+), y: [\d.]+, z: (-?[\d.]+)/g)) { ok(SUPPLY[m[1]]); ok(Math.hypot(+m[2], +m[3] - 44) < 30, 'starter item must be close to the spawn'); }
+});
+
 await test('Overlay.heal exists, shows a pulse that fades, and reset clears it', () => {
   const ov = new Overlay({ start() {}, quitToMenu() {} }); ok(typeof ov.heal === 'function');
   ov.heal(); ok(ov.healEl.style.transition.includes('opacity'), 'fade transition set'); eq(ov.healEl.style.opacity, '0', 'faded out after the frame');

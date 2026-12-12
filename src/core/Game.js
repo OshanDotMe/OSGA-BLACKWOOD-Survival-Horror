@@ -1,3 +1,4 @@
+import { BASE_EXPOSURE, normalizeSettings } from './Graphics.js';
 import * as THREE from 'three';
 import { Player } from '../player/Player.js';
 import { World } from '../world/World.js';
@@ -27,7 +28,7 @@ export class Game {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.3;
+    this.renderer.toneMappingExposure = BASE_EXPOSURE;
     document.getElementById('game').appendChild(this.renderer.domElement);
 
     this.scene = new THREE.Scene();
@@ -57,9 +58,12 @@ export class Game {
   }
 
   applySettings() {
-    const s = this.settings, ratio = { low: 1, medium: 1.5, high: 2 }[s.gfx];
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, ratio));
-    this.player.setQuality(s.gfx); this.world.setQuality(s.gfx);
+    const s = Object.assign(this.settings, normalizeSettings(this.settings));   // keep the same object (the UI holds a reference)
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, s.resolution));
+    this.renderer.toneMappingExposure = BASE_EXPOSURE * s.brightness;
+    this.camera.far = s.viewDist;
+    this.player.setQuality(s); this.world.setQuality(s);
+    const grain = document.getElementById('grain'); if (grain) grain.style.display = s.grain ? '' : 'none';
     this.player.sens = s.sens; this.audio.setVolume(s.vol); this.resize();
   }
   resize() { this.renderer.setSize(innerWidth, innerHeight); this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix(); }
@@ -164,8 +168,8 @@ export class Game {
     else if (it.item === 'batteryPack') this.audio.burst(1400, 0.15, 0.3);
   }
 
-  useSupply(id) { return useSupply(this, id); }
-  quickHeal() { return quickHeal(this); }
+  useSupply(id) { const ok = useSupply(this, id); this.ui.refreshInventory(); return ok; }
+  quickHeal() { const ok = quickHeal(this); this.ui.refreshInventory(); return ok; }
   useMedkit() { return useSupply(this, 'medkit'); }
 
   useBattery() {

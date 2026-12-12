@@ -5,6 +5,8 @@ import { makeItem, glowSprite, GLOW } from './Items.js';
 import { buildRoads } from './Roads.js';
 import { buildPlaces } from './Places.js';
 import { buildLoot } from './Loot.js';
+import { SUPPLY } from '../core/Supplies.js';
+import { SHADOW, RAIN_COUNT, asSettings } from '../core/Graphics.js';
 
 function canvasTex(w, h, draw, rx = 1, ry = 1) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -56,6 +58,8 @@ export class World {
     this.addItem({ id: 'b1', item: 'battery', x: -4.5, y: 0.18, z: 22, label: 'Pick up battery' });
     this.addItem({ id: 'b2', item: 'battery', x: 6, y: 0.18, z: -36, label: 'Pick up battery' });
     this.addItem({ id: 'b3', item: 'battery', x: -11.5, y: 0.18, z: -44, label: 'Pick up battery' });
+    this.addItem({ id: 'start_bandage', item: 'bandage', x: -3.3, y: 0.18, z: 25, label: 'Take the bandage' });   // a first taste of medicine near the arrival road
+    this.addItem({ id: 'start_food', item: 'cannedFood', x: -6.4, y: 0.18, z: 20.6, label: 'Take the canned food' });
     buildPlaces(this);   // church, gas station, sawmill, camp, containers, hospital...
     buildLoot(this);     // resolves every loot slot registered above through the loot tables
     this.buildForest();   // last: vegetation avoids everything built before it
@@ -266,13 +270,18 @@ export class World {
 
   // Moon shadows follow the player; quality sets resolution and range (off on Low)
   setQuality(q) {
-    const m = this.moon, c = m.shadow.camera;
-    this.shSize = q === 'high' ? 2048 : 1024; this.shExt = q === 'high' ? 45 : 36;
-    m.castShadow = q !== 'low';
+    const s = asSettings(q), sh = SHADOW[s.shadows], m = this.moon, c = m.shadow.camera;
+    this.shSize = sh.moonSize; this.shExt = sh.ext;
+    m.castShadow = sh.moon;
     m.shadow.mapSize.set(this.shSize, this.shSize);
     c.left = c.bottom = -this.shExt; c.right = c.top = this.shExt; c.near = 1; c.far = 160; c.updateProjectionMatrix();
     m.shadow.bias = -0.0004; m.shadow.normalBias = 0.06;
     if (m.shadow.map) { m.shadow.map.dispose(); m.shadow.map = null; }
+    this.fogFull = s.fog === 'full'; this.lightningOn = s.lightning;
+    if (!this.fogFull && this.scene.fog) this.scene.fog.density = 0.027;
+    if (!this.lightningOn && this.bolt) { this.bolt = null; m.intensity = MOON; this.hemi.intensity = HEMI; }
+    this.rainActive = RAIN_COUNT[s.rain];
+    if (this.rain) { this.rain.visible = this.rainActive > 0; this.rain.geometry.setDrawRange(0, this.rainActive * 2); }
   }
 
   // Tiny procedural night-sky environment (baked once) so wet road, paint and metal pick up soft reflections and fill light
@@ -319,9 +328,10 @@ export class World {
     const mesh = makeItem(item, doc), base = y < 0.3 ? 0.03 : y - 0.06;
     mesh.position.set(x, base, z); mesh.rotation.y = ((id.length * 37) % 100) / 100 * 6.28;
     const glow = glowSprite(GLOW[item] || '#ffffff'); glow.position.set(0, 0.08, 0); mesh.add(glow);
+    const big = !!SUPPLY[item]; if (big) glow.scale.set(1.0, 1.0, 1);   // medicine and food are tiny: a larger, brighter, longer-range glow so they can be found
     this.scene.add(mesh);
     const it = this.addInteractable({ id, kind: item === 'doc' ? 'doc' : 'pickup', item, doc, mesh, pos: new THREE.Vector3(x, y, z), label, range: 2.4 });
-    (this.glows ||= []).push({ it, glow, ph: Math.random() * 6 });
+    (this.glows ||= []).push({ it, glow, big, ph: Math.random() * 6 });
   }
 
   highlight(it) { this.hl = it; }
@@ -372,9 +382,9 @@ export class World {
       const st = (2 * this.shExt / this.shSize) * 8, sx = Math.round(p.x / st) * st, sz = Math.round(p.z / st) * st;
       this.moon.target.position.set(sx, 0, sz); this.moon.position.set(sx - 48, 42, sz + 26);
     } else { this.moon.target.position.set(p.x, 0, p.z); this.moon.position.set(p.x - 48, 42, p.z + 26); }
-    this.scene.fog.density = 0.027 * (1 + 0.08 * Math.sin(t * 0.13) + 0.04 * Math.sin(t * 0.37));
+    if (this.fogFull) this.scene.fog.density = 0.027 * (1 + 0.08 * Math.sin(t * 0.13) + 0.04 * Math.sin(t * 0.37));
     if (this.nextBolt === undefined) this.nextBolt = t + 20 + Math.random() * 25;
-    if (!this.bolt && t > this.nextBolt) { this.bolt = { t0: t, n: 2 + (Math.random() * 2 | 0) }; this.nextBolt = t + 40 + Math.random() * 60; this.thunderAt = t + 0.8 + Math.random() * 3; }
+    if (this.lightningOn && !this.bolt && t > this.nextBolt) { this.bolt = { t0: t, n: 2 + (Math.random() * 2 | 0) }; this.nextBolt = t + 40 + Math.random() * 60; this.thunderAt = t + 0.8 + Math.random() * 3; }
     if (this.bolt) {   // distant lightning: a few quick flashes of the moon and sky light
       const e = t - this.bolt.t0;
       const on = e < 0.08 || (e > 0.16 && e < 0.22) || (this.bolt.n > 2 && e > 0.3 && e < 0.34);
@@ -382,8 +392,8 @@ export class World {
       if (e > 0.5) this.bolt = null;
     }
     for (const g of this.glows || []) {   // only items near the player are drawn/animated
-      const near = g.it.active && Math.hypot(g.it.pos.x - p.x, g.it.pos.z - p.z) < 12; g.glow.visible = near;
-      if (near) g.glow.material.opacity = g.it === this.hl ? 0.9 : 0.16 + 0.1 * Math.sin(t * 2.2 + g.ph);
+      const near = g.it.active && Math.hypot(g.it.pos.x - p.x, g.it.pos.z - p.z) < (g.big ? 20 : 12); g.glow.visible = near;
+      if (near) g.glow.material.opacity = g.it === this.hl ? 0.9 : (g.big ? 0.32 : 0.16) + 0.1 * Math.sin(t * 2.2 + g.ph);
     }
     for (let i = (this.sparks || []).length - 1; i >= 0; i--) {
       const sp = this.sparks[i]; sp.life -= dt;
@@ -406,12 +416,15 @@ export class World {
     for (const d of Object.values(this.doors)) {
       d.ang += (d.target - d.ang) * Math.min(1, dt * 4); d.pivot.rotation.y = d.ang;
     }
-    const a = this.rainPos, o = this.rainOff;
-    for (let i = 0; i < this.rainN; i++) {
-      o[i * 3 + 1] -= 16 * dt; if (o[i * 3 + 1] < 0) o[i * 3 + 1] += 20;
-      const x = p.x + o[i * 3], y = o[i * 3 + 1], z = p.z + o[i * 3 + 2];
-      a.set([x, y, z, x - 0.04, y + 0.45, z], i * 6);
+    if (this.rainActive > 0) {   // writes straight into the typed array (no per-drop allocations)
+      const a = this.rainPos, o = this.rainOff;
+      for (let i = 0; i < this.rainActive; i++) {
+        const j = i * 3, k = i * 6;
+        o[j + 1] -= 16 * dt; if (o[j + 1] < 0) o[j + 1] += 20;
+        const x = p.x + o[j], y = o[j + 1], z = p.z + o[j + 2];
+        a[k] = x; a[k + 1] = y; a[k + 2] = z; a[k + 3] = x - 0.04; a[k + 4] = y + 0.45; a[k + 5] = z;
+      }
+      this.rain.geometry.attributes.position.needsUpdate = true;
     }
-    this.rain.geometry.attributes.position.needsUpdate = true;
   }
 }

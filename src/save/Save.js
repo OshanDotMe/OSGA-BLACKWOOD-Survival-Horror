@@ -1,6 +1,6 @@
 const SAVE_KEY = 'blackwood_save_v1';
 const SET_KEY = 'blackwood_settings_v1';
-const DEFAULTS = { sens: 1, vol: 0.8, gfx: 'medium' };
+import { normalizeSettings } from '../core/Graphics.js';
 
 export const Save = {
   hasSave() { return !!localStorage.getItem(SAVE_KEY); },
@@ -13,8 +13,8 @@ export const Save = {
     catch (e) { return null; }
   },
   loadSettings() {
-    try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(SET_KEY) || '{}') }; }
-    catch (e) { return { ...DEFAULTS }; }
+    try { return normalizeSettings(JSON.parse(localStorage.getItem(SET_KEY) || '{}')); }   // also migrates old {sens, vol, gfx} saves
+    catch (e) { return normalizeSettings({}); }
   },
-  saveSettings(s) { try { localStorage.setItem(SET_KEY, JSON.stringify(s)); } catch (e) {} }
+  saveSettings(s) { try { localStorage.setItem(SET_KEY, JSON.stringify(normalizeSettings(s))); } catch (e) {} }
 };

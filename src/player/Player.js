@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { SHADOW, asSettings } from '../core/Graphics.js';
 
 const BOUNDS = { minX: -176, maxX: 176, minZ: -282, maxZ: 98 };
 
@@ -40,9 +41,9 @@ export class Player {
   }
 
   setQuality(q) {
-    const f = this.flash, size = q === 'high' ? 2048 : 1024;
-    f.castShadow = q !== 'low'; f.map = q !== 'low' ? this.cookie : null;
-    f.shadow.mapSize.set(size, size);
+    const s = asSettings(q), sh = SHADOW[s.shadows], f = this.flash;
+    f.castShadow = sh.flash; f.map = s.lighting === 'full' ? this.cookie : null;
+    f.shadow.mapSize.set(sh.flashSize, sh.flashSize);
     if (f.shadow.map) { f.shadow.map.dispose(); f.shadow.map = null; }
   }
 
