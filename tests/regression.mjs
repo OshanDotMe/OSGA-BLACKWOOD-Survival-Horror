@@ -1,0 +1,202 @@
+// Blackwood regression tests (Stage 7 completion). Run: node tests/regression.mjs
+// Pure Node, no browser: supplies rules, loot economy, inventory UI + heal pulse (fake DOM), wiring and import graph.
+import fs from 'fs'; import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), SRC = path.join(ROOT, 'src');
+let pass = 0, fail = 0;
+const test = async (name, fn) => { try { await fn(); pass++; console.log('  ok   ' + name); } catch (e) { fail++; console.log('  FAIL ' + name + '\n       ' + (e && e.message)); } };
+const eq = (a, b, m = '') => { if (a !== b) throw new Error(`${m} expected ${b}, got ${a}`); };
+const ok = (c, m = 'assertion failed') => { if (!c) throw new Error(m); };
+const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
+
+// ---- fake DOM (just enough for UI.js and Overlay.js) ----
+class El {
+  constructor(tag = 'div') { this.tag = tag; this.children = []; this.style = { cssText: '' }; this.dataset = {}; this._text = ''; this.classes = new Set(); this.disabled = false; this.onclick = null;
+    this.classList = { add: c => this.classes.add(c), remove: c => this.classes.delete(c), toggle: (c, f) => { (f === undefined ? !this.classes.has(c) : f) ? this.classes.add(c) : this.classes.delete(c); }, contains: c => this.classes.has(c) }; }
+  set innerHTML(v) { this.children = []; this._text = ''; } get innerHTML() { return ''; }
+  set textContent(v) { this._text = String(v); } get textContent() { return this._text; }
+  appendChild(c) { this.children.push(c); return c; } append(...c) { c.forEach(x => this.children.push(x)); }
+  querySelector() { return new El(); } focus() {} addEventListener() {} setAttribute() {}
+}
+const els = {};
+globalThis.document = { getElementById: id => els[id] || (els[id] = new El()), createElement: t => new El(t), body: new El('body'), exitPointerLock() {}, documentElement: new El() };
+globalThis.requestAnimationFrame = f => f();
+globalThis.window = globalThis;
+
+const S = await import(pathToFileURL(path.join(SRC, 'core/Supplies.js')).href);
+const { SUPPLY, BATTERY_CAP, migrateInv, canCarry, addSupply, useSupply, quickHeal, whyNot, supplyCount, tick } = S;
+
+// minimal game double with the same shape Supplies.js expects
+const mkGame = (over = {}) => {
+  const toasts = [], g = { state: 'playing', inv: migrateInv({}), regen: null, useCd: 0, noiseBoost: 0, player: { health: 50, stamina: 50 },
+    audio: { burst() {}, }, overlay: { n: 0, heal() { this.n++; } }, ui: { toast: m => toasts.push(m), hud() {}, refreshInventory() { g.refreshed = (g.refreshed || 0) + 1; } }, toasts, ...over };
+  return g;
+};
+
+console.log('Supplies');
+await test('SUPPLY table has bandage, painkillers, cannedFood, medkit with sane fields', () => {
+  eq(Object.keys(SUPPLY).sort().join(), 'bandage,cannedFood,medkit,painkillers');
+  for (const [id, s] of Object.entries(SUPPLY)) { ok(s.name && s.desc && s.heal > 0 && s.cap > 0 && s.minMissing > 0 && s.cd > 0, id); ok(Array.isArray(s.sound), id + ' sound'); }
+  eq(SUPPLY.medkit.heal, 50); eq(SUPPLY.bandage.heal, 15); eq(SUPPLY.painkillers.over, 12); eq(SUPPLY.cannedFood.stamina, 40);
+});
+await test('migrateInv: old medkit count moves to supplies, clamps to caps, drops unknown supplies', () => {
+  const m = migrateInv({ medkits: 2, batteries: 99, supplies: { bandage: 50, bogus: 3, painkillers: -2 }, items: ['x'], docs: ['d'] });
+  eq(m.supplies.medkit, 2); eq(m.supplies.bandage, SUPPLY.bandage.cap); eq(m.supplies.bogus, undefined); eq(m.supplies.painkillers, 0);
+  eq(m.batteries, BATTERY_CAP); eq(m.items[0], 'x'); eq(m.docs[0], 'd'); eq(m.medkits, undefined, 'old medkits field must be gone');
+  eq(migrateInv(undefined).batteries, 1); eq(migrateInv({ medkits: 99 }).supplies.medkit, SUPPLY.medkit.cap);
+});
+await test('carry caps: supplies stop at cap, batteries at BATTERY_CAP, packs need room for 2', () => {
+  const inv = migrateInv({});
+  for (const id of Object.keys(SUPPLY)) { for (let i = 0; i < SUPPLY[id].cap; i++) ok(addSupply(inv, id), id); ok(!canCarry(inv, id), id + ' at cap'); ok(!addSupply(inv, id), id + ' over cap'); eq(supplyCount(inv, id), SUPPLY[id].cap); }
+  inv.batteries = BATTERY_CAP; ok(!canCarry(inv, 'battery')); inv.batteries = BATTERY_CAP - 1; ok(canCarry(inv, 'battery')); ok(!canCarry(inv, 'batteryPack')); inv.batteries = BATTERY_CAP - 2; ok(canCarry(inv, 'batteryPack'));
+  ok(canCarry(inv, 'houseKey'), 'story items are never capped'); ok(!addSupply(inv, 'nonsense'));
+});
+await test('each supply heals by its amount, is consumed, clamps at 100, plays feedback and adds noise', () => {
+  for (const id of ['bandage', 'cannedFood', 'medkit']) {
+    const g = mkGame(); g.player.health = 40; g.inv.supplies[id] = 2;
+    ok(useSupply(g, id), id); eq(g.player.health, 40 + SUPPLY[id].heal, id + ' health'); eq(g.inv.supplies[id], 1, id + ' count'); eq(g.overlay.n, 1, id + ' pulse'); ok(g.useCd > 0); ok(g.noiseBoost >= SUPPLY[id].noise);
+  }
+});
+await test('healing never exceeds 100 and nothing is used when it would be wasted', () => {
+  const g = mkGame(); g.player.health = 80; g.inv.supplies.medkit = 1; g.inv.supplies.bandage = 1;
+  ok(!useSupply(g, 'medkit'), 'medkit at 80 hp is blocked (needs 25 missing)'); eq(g.inv.supplies.medkit, 1);
+  g.player.health = 96; ok(!useSupply(g, 'bandage'), 'bandage at 96 hp is blocked (needs 5 missing)'); eq(g.player.health, 96);
+  g.player.health = 90; ok(useSupply(g, 'bandage')); eq(g.player.health, 100); eq(g.inv.supplies.bandage, 0);
+  g.player.health = 100; g.inv.supplies.medkit = 1; ok(!useSupply(g, 'medkit')); eq(g.inv.supplies.medkit, 1);
+});
+await test('cannot use what you do not have; counts never go negative', () => {
+  const g = mkGame(); g.player.health = 10; ok(!useSupply(g, 'medkit')); eq(supplyCount(g.inv, 'medkit'), 0); ok(!useSupply(g, 'nope')); ok(whyNot(g, 'medkit'));
+});
+await test('use cooldown blocks a second use until it expires', () => {
+  const g = mkGame(); g.player.health = 10; g.inv.supplies.bandage = 3;
+  ok(useSupply(g, 'bandage')); ok(!useSupply(g, 'bandage'), 'blocked by cooldown'); tick(g, 3); ok(useSupply(g, 'bandage'));
+});
+await test('canned food restores stamina too (clamped at 100)', () => {
+  const g = mkGame(); g.player.health = 50; g.player.stamina = 80; g.inv.supplies.cannedFood = 1; useSupply(g, 'cannedFood'); eq(g.player.stamina, 100); eq(g.player.health, 60);
+});
+await test('painkillers: heal over time, do not stack, wear off, stop at 100', () => {
+  const g = mkGame(); g.player.health = 40; g.inv.supplies.painkillers = 3;
+  ok(useSupply(g, 'painkillers')); eq(g.player.health, 40, 'no instant heal'); ok(g.regen);
+  tick(g, 6); ok(Math.abs(g.player.health - 55) < 0.01, 'half after 6 s: ' + g.player.health);
+  g.useCd = 0; ok(!useSupply(g, 'painkillers'), 'no stacking'); eq(g.inv.supplies.painkillers, 2);
+  tick(g, 6.5); ok(Math.abs(g.player.health - 70) < 0.01); eq(g.regen, null); ok(g.toasts.some(t => /wear off/.test(t)));
+  g.refreshed = 0; g.player.health = 40; g.useCd = 0; useSupply(g, 'painkillers'); tick(g, 12.5); ok(g.refreshed >= 1, 'inventory refreshed when regen ends');
+  const h = mkGame(); h.player.health = 95; h.regen = { rate: 2.5, left: 12 }; tick(h, 5); eq(h.player.health, 100); eq(h.regen, null, 'regen ends at full health');
+});
+await test('nothing works when paused, dead, in the menu or reading; works while playing/inventory/hidden', () => {
+  for (const st of ['paused', 'dead', 'menu', 'reading']) { const g = mkGame({ state: st }); g.player.health = 10; g.inv.supplies.bandage = 1; ok(!useSupply(g, 'bandage'), st); eq(g.player.health, 10); }
+  for (const st of ['playing', 'inventory', 'hidden']) { const g = mkGame({ state: st }); g.player.health = 10; g.inv.supplies.bandage = 1; ok(useSupply(g, 'bandage'), st); }
+});
+await test('quickHeal picks the biggest heal that does not overshoot, else the smallest', () => {
+  const full = () => { const g = mkGame(); g.inv.supplies = { bandage: 1, cannedFood: 1, painkillers: 1, medkit: 1 }; return g; };
+  let g = full(); g.player.health = 40; quickHeal(g); eq(g.inv.supplies.medkit, 0, '60 missing -> medkit');
+  g = full(); g.player.health = 70; quickHeal(g); eq(g.inv.supplies.painkillers, 0, '30 missing -> painkillers (heal 30)');
+  g = full(); g.player.health = 85; quickHeal(g); eq(g.inv.supplies.bandage, 0, '15 missing -> bandage');
+  g = full(); g.player.health = 92; quickHeal(g); ok(g.inv.supplies.cannedFood === 0 || g.inv.supplies.bandage === 0, '8 missing -> smallest usable'); ok(g.player.health <= 100);
+  g = mkGame(); g.player.health = 40; ok(!quickHeal(g)); ok(g.toasts.some(t => /nothing to heal/.test(t)));
+  g = full(); g.player.health = 100; ok(!quickHeal(g)); ok(g.toasts.some(t => /not hurt/.test(t)));
+});
+
+console.log('Loot');
+const lootSrc = ['world/Houses.js', 'world/Buildings.js', 'world/Places.js'].map(f => ['src/' + f, read('src/' + f)]);
+const slots = []; { let n = 0; for (const [f, s] of lootSrc) {
+  for (const m of s.matchAll(/H\.loot\(\s*'([a-z]+)'/g)) slots.push({ group: f + ':' + Math.floor(n++ / 3), cat: m[1], x: n, y: 0.18, z: n });
+  for (const m of s.matchAll(/world\.lootSlot\(\s*([^,]+),\s*'([a-z]+)'/g)) slots.push({ group: f + ':' + m[1], cat: m[2], x: n, y: 0.18, z: n++ }); } }
+const L = await import(pathToFileURL(path.join(SRC, 'world/Loot.js')).href);
+const lootSlotCats = new Set(slots.map(s => s.cat));
+await test('source declares loot slots, every category has a table', () => { ok(slots.length >= 40, 'slots found: ' + slots.length); for (const c of lootSlotCats) ok(L.TABLES[c], 'no table for ' + c); });
+await test('tables only reference known item ids; budgets and minimums are consistent', () => {
+  const valid = new Set([...Object.keys(SUPPLY), 'battery', 'batteryPack', 'nothing']);
+  for (const [c, t] of Object.entries(L.TABLES)) for (const k of Object.keys(t)) ok(valid.has(k), `${c}: ${k}`);
+  for (const [k, n] of Object.entries(L.MIN)) ok(L.BUDGET[k] >= n, 'min above budget for ' + k);
+  const cap = { bandage: 16, painkillers: 8, cannedFood: 12, medkit: 3, battery: 10, batteryPack: 3 };   // design ceilings: medicine must stay scarce
+  for (const [k, n] of Object.entries(cap)) ok(L.BUDGET[k] <= n, `budget for ${k} is ${L.BUDGET[k]}, above ${n}`);
+});
+const res = L.resolveLoot(slots), count = {}; res.forEach(r => r.item && (count[r.item] = (count[r.item] || 0) + 1));
+await test('loot is deterministic for a given seed and differs between seeds', () => {
+  eq(JSON.stringify(L.resolveLoot(slots).map(r => r.item)), JSON.stringify(res.map(r => r.item)));
+  ok(JSON.stringify(L.resolveLoot(slots, 99).map(r => r.item)) !== JSON.stringify(res.map(r => r.item)));
+});
+await test('global budgets are never exceeded and guaranteed minimums are met', () => {
+  for (const [k, n] of Object.entries(count)) ok(n <= L.BUDGET[k], `${k} ${n} > ${L.BUDGET[k]}`);
+  for (const [k, n] of Object.entries(L.MIN)) ok((count[k] || 0) >= n, `${k} ${count[k] || 0} < min ${n}`);
+});
+await test('no building holds more than 2 healing items, across many seeds', () => {
+  for (let seed = 1; seed <= 60; seed++) { const med = {}; for (const r of L.resolveLoot(slots, seed)) if (r.item && ['bandage', 'painkillers', 'medkit'].includes(r.item)) { med[r.slot.group] = (med[r.slot.group] || 0) + 1; ok(med[r.slot.group] <= 2, `seed ${seed} ${r.slot.group}`); } }
+});
+await test('economy: total healing in the world stays in a sensible band', () => {
+  let hp = 0; for (const [k, n] of Object.entries(count)) if (SUPPLY[k]) hp += SUPPLY[k].heal * n;
+  ok(hp > 200 && hp < 900, 'total loot healing ' + hp);
+});
+await test('buildLoot adds one item per filled slot with unique ids and labels', () => {
+  const added = []; const r = L.buildLoot({ lootSlots: slots, addItem: o => added.push(o) });
+  eq(added.length, r.filter(x => x.item).length); eq(new Set(added.map(a => a.id)).size, added.length); ok(added.every(a => a.label && a.item));
+});
+
+console.log('Inventory UI and healing feedback');
+const { UI } = await import(pathToFileURL(path.join(SRC, 'ui/UI.js')).href);
+const { Overlay } = await import(pathToFileURL(path.join(SRC, 'ui/Overlay.js')).href);
+const mkUI = g => { const ui = Object.create(UI.prototype); ui.g = g; return ui; };
+const buttons = () => els.invItems.children;
+await test('inventory shows a button per SUPPLY type plus battery, no old medkit text', () => {
+  const g = mkGame(); g.player.battery = 50; g.player.health = 30; g.inv.supplies = { bandage: 2, medkit: 1 }; g.inv.batteries = 3; g.inv.items = ['houseKey'];
+  const ui = mkUI(g); ui.showInventory(true, g.inv, {}, { houseKey: 'House key' });
+  const t = buttons().map(b => b.textContent);
+  eq(t.length, 1 + Object.keys(SUPPLY).length + 1, 'battery + supplies + key');
+  ok(/Battery x3/.test(t[0]));
+  for (const s of Object.values(SUPPLY)) ok(t.some(x => x.startsWith(s.name) && x.includes(s.desc)), 'missing button for ' + s.name);
+  ok(t.some(x => /Bandage x2\/6/.test(x))); ok(!t.some(x => /\+40/.test(x)), 'old +40 text must be gone'); ok(t.includes('House key'));
+});
+await test('buttons are disabled when empty, when not hurt enough, and while painkillers work', () => {
+  const g = mkGame(); g.player.battery = 100; g.player.health = 90; g.inv.supplies = { bandage: 1, medkit: 1, painkillers: 1, cannedFood: 0 };
+  const ui = mkUI(g); ui.showInventory(true, g.inv, {}, {}); const by = n => buttons().find(b => b.textContent.startsWith(n));
+  ok(by('Bandage').disabled === false, 'bandage usable at 90'); ok(by('Medkit').disabled, 'medkit needs 25 missing'); ok(by('Painkillers').disabled === false); ok(by('Canned food').disabled, 'none left');
+  g.regen = { rate: 2.5, left: 5 }; ui.showInventory(true, g.inv, {}, {}); ok(by('Painkillers').disabled, 'disabled while regen runs');
+});
+await test('clicking a supply button calls game.useSupply with that id', () => {
+  const g = mkGame(); const used = []; g.useSupply = id => used.push(id); g.player.battery = 100; g.player.health = 20; g.inv.supplies = { bandage: 1, painkillers: 1, cannedFood: 1, medkit: 1 };
+  mkUI(g).showInventory(true, g.inv, {}, {}); buttons().forEach(b => b.onclick && !b.disabled && b.onclick());
+  for (const id of Object.keys(SUPPLY)) ok(used.includes(id), 'no click handler for ' + id);
+});
+await test('refreshInventory re-renders the open inventory after use and does nothing when closed', () => {
+  const g = mkGame(); g.player.battery = 100; g.player.health = 40; g.inv.supplies = { bandage: 2 }; const ui = mkUI(g);
+  ui.showInventory(true, g.inv, {}, {}); ok(/Bandage x2\//.test(buttons().find(b => /^Bandage/.test(b.textContent)).textContent));
+  g.inv.supplies.bandage = 1; ui.refreshInventory(); ok(/Bandage x1\//.test(buttons().find(b => /^Bandage/.test(b.textContent)).textContent));
+  ui.showInventory(false); els.invItems.children = []; ui.refreshInventory(); eq(buttons().length, 0, 'closed inventory must not re-render');
+});
+await test('Overlay.heal exists, shows a pulse that fades, and reset clears it', () => {
+  const ov = new Overlay({ start() {}, quitToMenu() {} }); ok(typeof ov.heal === 'function');
+  ov.heal(); ok(ov.healEl.style.transition.includes('opacity'), 'fade transition set'); eq(ov.healEl.style.opacity, '0', 'faded out after the frame');
+  ov.healEl.style.opacity = '1'; ov.reset(); eq(ov.healEl.style.opacity, '0');
+});
+await test('Game wiring: wrappers refresh the inventory, H key, tick, death reset, save/load', () => {
+  const g = read('src/core/Game.js');
+  ok(/useSupply\(id\) \{[^}]*refreshInventory/.test(g), 'useSupply refresh'); ok(/quickHeal\(\) \{[^}]*refreshInventory/.test(g), 'quickHeal refresh');
+  ok(/KeyH/.test(g)); ok(/supplyTick\(this, dt\)/.test(g)); ok(/this\.state = 'dead'; this\.regen = null/.test(g)); ok(/migrateInv\(data\.inv\)/.test(g)); ok(/regen: this\.regen/.test(g));
+  ok(/canCarry\(this\.inv, it\.item\)/.test(g), 'pickup respects caps'); ok(/addSupply\(this\.inv, it\.item\)/.test(g));
+});
+await test('no leftover references to the old inv.medkits structure in UI or Game', () => {
+  for (const f of ['src/ui/UI.js', 'src/core/Game.js']) ok(!/inv\.medkits/.test(read(f)), f);
+});
+await test('every supply has a 3D model branch, a glow colour and (via loot) a pickup label', () => {
+  const it = read('src/world/Items.js'); for (const id of Object.keys(SUPPLY)) { ok(new RegExp(`['"]${id}['"]|\\b${id}\\s*:`).test(it), 'Items.js ' + id); ok(new RegExp(`${id}\\s*:\\s*'#`).test(it), 'GLOW ' + id); }
+});
+
+console.log('Project integrity');
+await test('all relative imports resolve and imported names are exported; no unreachable modules', () => {
+  const files = []; (function w(d) { for (const f of fs.readdirSync(d)) { const p = path.join(d, f); fs.statSync(p).isDirectory() ? w(p) : p.endsWith('.js') && files.push(p); } })(SRC);
+  const src = {}, exp = {}; for (const f of files) { const s = fs.readFileSync(f, 'utf8'); src[f] = s; const e = new Set();
+    for (const m of s.matchAll(/export\s+(?:async\s+)?(?:function\*?|class|const|let|var)\s+([\w$]+)/g)) e.add(m[1]);
+    for (const m of s.matchAll(/export\s*\{([^}]*)\}/g)) for (const n of m[1].split(',')) e.add(n.trim().split(/\s+as\s+/).pop()); exp[f] = e; }
+  const probs = [];
+  for (const f of files) for (const m of src[f].matchAll(/import\s+(?:([\s\S]*?)\s+from\s+)?['"]([^'"]+)['"]/g)) {
+    if (!m[2].startsWith('.')) continue; const t = path.normalize(path.join(path.dirname(f), m[2])); const tt = fs.existsSync(t) && t.endsWith('.js') ? t : t + '.js';
+    if (!fs.existsSync(tt)) { probs.push('missing ' + path.relative(ROOT, f) + ' -> ' + m[2]); continue; }
+    const br = m[1] && m[1].match(/\{([\s\S]*)\}/); if (br) for (const n of br[1].split(',')) { const nm = n.trim().split(/\s+as\s+/)[0]; if (nm && !exp[tt].has(nm)) probs.push(`no export ${nm} in ${path.relative(ROOT, tt)}`); } }
+  const reach = new Set([path.join(SRC, 'main.js')]), q = [...reach];
+  while (q.length) { const f = q.pop(); for (const m of src[f].matchAll(/['"](\.[^'"]+)['"]/g)) { const t = path.normalize(path.join(path.dirname(f), m[1])); const tt = fs.existsSync(t) && t.endsWith('.js') ? t : t + '.js'; if (src[tt] && !reach.has(tt)) { reach.add(tt); q.push(tt); } } }
+  for (const f of files) if (!reach.has(f)) probs.push('unreachable ' + path.relative(ROOT, f));
+  eq(probs.join('; '), '');
+});
+
+console.log(`\n${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);
