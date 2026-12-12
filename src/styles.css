@@ -16,6 +16,10 @@ button:disabled{opacity:.35;cursor:default}
 select option{background:#111}
 label{display:flex;flex-direction:column;gap:6px;min-width:260px;color:var(--dim)}
 input[type=range]{accent-color:var(--rust)}
+#settings{overflow-y:auto;justify-content:flex-start;padding:28px 0 40px}
+#settings .grid{display:grid;grid-template-columns:repeat(2,minmax(240px,1fr));gap:10px 26px}
+#settings .row{display:flex;gap:12px}
+#settings label.chk{flex-direction:row;align-items:center;min-width:0}
 #hud{position:fixed;inset:0;pointer-events:none;z-index:5}
 #objective{position:absolute;top:22px;left:26px;max-width:380px;color:var(--bone);opacity:.8;font-style:italic;text-shadow:0 1px 4px #000}
 #prompt{position:absolute;left:50%;top:58%;transform:translateX(-50%);color:var(--bone);text-shadow:0 1px 6px #000}

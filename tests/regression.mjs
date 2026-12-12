@@ -195,6 +195,44 @@ await test('every supply has a 3D model branch, a glow colour and (via loot) a p
   const it = read('src/world/Items.js'); for (const id of Object.keys(SUPPLY)) { ok(new RegExp(`['"]${id}['"]|\\b${id}\\s*:`).test(it), 'Items.js ' + id); ok(new RegExp(`${id}\\s*:\\s*'#`).test(it), 'GLOW ' + id); }
 });
 
+console.log('Stage 8: graphics settings');
+const G = await import(pathToFileURL(path.join(SRC, 'core/Graphics.js')).href);
+await test('presets are complete, valid and ordered by cost; defaults equal the medium preset', () => {
+  for (const [n, p] of Object.entries(G.PRESETS)) for (const k of G.GFX_KEYS) ok(G.OPTIONS[k].includes(p[k]), `${n}.${k}`);
+  ok(G.PRESETS.low.resolution <= G.PRESETS.medium.resolution && G.PRESETS.medium.resolution <= G.PRESETS.high.resolution);
+  ok(G.RAIN_COUNT[G.PRESETS.low.rain] <= G.RAIN_COUNT[G.PRESETS.high.rain]); ok(G.SHADOW[G.PRESETS.high.shadows].moonSize >= G.SHADOW[G.PRESETS.medium.shadows].moonSize);
+  const d = G.defaultSettings(); eq(d.gfx, 'medium'); for (const k of G.GFX_KEYS) eq(d[k], G.PRESETS.medium[k], k); eq(d.brightness, 1); eq(d.sens, 1); eq(d.vol, 0.8);
+});
+await test('old saved settings {sens, vol, gfx} migrate to a full valid object (every old preset)', () => {
+  for (const gfx of ['low', 'medium', 'high']) { const m = G.normalizeSettings({ sens: 1.7, vol: 0.3, gfx }); eq(m.gfx, gfx); eq(m.sens, 1.7); eq(m.vol, 0.3); for (const k of G.GFX_KEYS) eq(m[k], G.PRESETS[gfx][k], gfx + '.' + k); }
+});
+await test('corrupt, partial or hostile settings fall back to safe values and are clamped', () => {
+  for (const bad of [null, undefined, 5, 'x', [], { gfx: 'ultra' }, { shadows: 'ultra', viewDist: 5, resolution: 'big', rain: 7, grain: 'yes' }]) { const m = G.normalizeSettings(bad); for (const k of G.GFX_KEYS) ok(G.OPTIONS[k].includes(m[k]), k); ok(['low', 'medium', 'high', 'custom'].includes(m.gfx)); }
+  const m = G.normalizeSettings({ brightness: 99, sens: -4, vol: 9 }); eq(m.brightness, 1.6); eq(m.sens, 0.3); eq(m.vol, 1); eq(G.normalizeSettings({ brightness: 'abc' }).brightness, 1); eq(G.normalizeSettings({ brightness: 0 }).brightness, 0.6);
+});
+await test('changing one option makes the preset "custom"; applyPreset keeps sens, volume and brightness', () => {
+  const m = G.normalizeSettings({ gfx: 'high', shadows: 'low' }); eq(m.gfx, 'custom'); eq(m.shadows, 'low'); eq(m.viewDist, 150);
+  const a = G.applyPreset({ ...m, sens: 2, vol: 0.1, brightness: 1.4 }, 'low'); eq(a.gfx, 'low'); eq(a.sens, 2); eq(a.vol, 0.1); eq(a.brightness, 1.4); eq(a.shadows, 'off');
+  eq(G.applyPreset(m, 'nope').shadows, 'low'); eq(G.normalizeSettings(G.normalizeSettings(m)).gfx, 'custom', 'idempotent');
+});
+await test('Save.loadSettings / saveSettings round-trip through localStorage, migrate old data, survive garbage', async () => {
+  const store = {}; globalThis.localStorage = { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => delete store[k] };
+  const { Save } = await import(pathToFileURL(path.join(SRC, 'save/Save.js')).href);
+  eq(Save.loadSettings().gfx, 'medium', 'defaults with empty storage');
+  store.blackwood_settings_v1 = JSON.stringify({ sens: 1.2, vol: 0.5, gfx: 'low' }); const old = Save.loadSettings(); eq(old.shadows, 'off'); eq(old.sens, 1.2); eq(old.brightness, 1);
+  const mine = G.normalizeSettings({ gfx: 'high', brightness: 1.25, rain: 'light', grain: false }); Save.saveSettings(mine); const back = Save.loadSettings(); eq(JSON.stringify(back), JSON.stringify(mine));
+  store.blackwood_settings_v1 = '{not json'; eq(Save.loadSettings().gfx, 'medium'); eq(store.blackwood_save_v1, undefined, 'settings never touch the game save key');
+});
+await test('Game/World/Player/UI consume the settings: exposure, far plane, pixel ratio, shadows, rain, fog, lightning, grain', () => {
+  const g = read('src/core/Game.js'), w = read('src/world/World.js'), p = read('src/player/Player.js'), u = read('src/ui/UI.js');
+  ok(/toneMappingExposure = BASE_EXPOSURE \* s\.brightness/.test(g)); ok(/camera\.far = s\.viewDist/.test(g)); ok(/setPixelRatio\(Math\.min\(window\.devicePixelRatio, s\.resolution\)\)/.test(g));
+  ok(/this\.player\.setQuality\(s\); this\.world\.setQuality\(s\)/.test(g)); ok(/getElementById\('grain'\)/.test(g));
+  ok(/m\.castShadow = sh\.moon/.test(w) && /f\.castShadow = sh\.flash/.test(p)); ok(/this\.rainActive = RAIN_COUNT/.test(w) && /setDrawRange/.test(w)); ok(/if \(this\.fogFull\)/.test(w)); ok(/this\.lightningOn && !this\.bolt/.test(w));
+  ok(/f\.map = s\.lighting === 'full'/.test(p));
+  for (const id of ['btnApply', 'btnReset', 'setBright', 'setShadows', 'setLighting', 'setRes', 'setDist', 'setFog', 'setRain', 'setGrain', 'setBolt']) { ok(read('index.html').includes(`id="${id}"`), 'html ' + id); ok(u.includes(`'${id}'`), 'ui ' + id); }
+});
+await test('rain update no longer allocates a temporary array per drop', () => { const w = read('src/world/World.js'); ok(!/a\.set\(\[x, y, z/.test(w)); });
+
 console.log('Project integrity');
 await test('all relative imports resolve and imported names are exported; no unreachable modules', () => {
   const files = []; (function w(d) { for (const f of fs.readdirSync(d)) { const p = path.join(d, f); fs.statSync(p).isDirectory() ? w(p) : p.endsWith('.js') && files.push(p); } })(SRC);

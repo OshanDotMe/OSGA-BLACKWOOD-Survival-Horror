@@ -143,5 +143,28 @@ Rules: one stage per execution, minimal edits, no full-file prints, run npm run 
 - Health regeneration (painkillers) has no HUD icon, only toasts. The green pulse colour/strength is untuned (Overlay.js `healEl`). Loot is resolved once at world build; it does not respawn.
 - Item pickup distance and the glow are unchanged; small items on furniture rely on the glow.
 
-## Next: STAGE 8 - Graphics, settings & performance
-Brightness slider in the existing Settings menu (applies immediately, saved with the other settings, never fully washed out), graphics presets Low/Medium/High/Ultra (shadow quality and distance, texture quality where supported, pixel ratio/resolution, fog and atmospheric effects, ambient effects), visual improvements (materials/textures, lighting consistency, road/building/vegetation detail, less repetition), and performance work: PROFILE first (static meshes are now ~600 and instanced meshes ~270: merge hollow-wall meshes, add LOD/culling, avoid per-frame allocations, cap draw calls and GPU memory) for the i5-1335U / RTX 2050 4 GB. Existing settings code: `Save.loadSettings`, `UI` (sens/vol/gfx), `Game.applySettings`, `World.setQuality`, `Player.setQuality`. Run `node tests/regression.mjs` after the stage. (The regression tests do not cover rendering, audio, pointer lock or the 3D scene; those need a browser.)
+## Stage 8 (graphics, settings & performance): PARTIAL - settings system done and verified, performance work small and unmeasured on a GPU
+
+### Baseline (headless Chromium, 1-core sandbox, Medium preset, BEFORE changes; no GPU frame time possible, real renders crash the sandbox's software WebGL)
+- Scene: 1,939 objects, 1,269 meshes (275 instanced, 6,056 instances), ~697k triangles in the whole scene, 959 shadow casters, 135 materials, 720 geometries, 36 textures, 147 transparent meshes, 7 lights (4 point), 1 shadow-casting scene light plus the flashlight spot.
+- CPU: `game.frame()` game logic about 1.1-2.7 ms (sandbox speed varies between runs by up to 2x); full-scene `updateMatrixWorld` about 3-7 ms.
+- Per-frame draw calls, triangles, shadow-pass cost and FPS were NOT measured (see the console snippet in the chat: run it on the RTX 2050 and record spawn / town / forest).
+
+### Done and verified in a real page (rendering switched off in the page, real UI events, real game loop)
+- New `src/core/Graphics.js` (pure, unit-tested): presets Low/Medium/High, option lists, `normalizeSettings` (validates, clamps, migrates old `{sens,vol,gfx}` saves), `matchPreset` (shows "Custom"), `applyPreset`, shadow/rain tables.
+- Settings screen (index.html, UI.js, styles.css): brightness slider (0.6-1.6, live preview), preset, shadows (Off / Low = flashlight only / Medium / High), flashlight lighting (Simple / Full beam texture), render resolution, view distance (90 / 110 / 150 m), fog (Simple steady / Full drifting), rain (Off / Light / Full), film grain, lightning, Apply, Reset to defaults, fullscreen, Back. Graphics choices are staged until Apply; sensitivity and volume still apply live; Back drops an unapplied brightness preview.
+- Settings really change the game (checked by reading the live objects): `renderer.toneMappingExposure`, `camera.far`, pixel ratio, moon and flashlight `castShadow`/map size, flashlight cookie, rain count and `drawRange`, fog animation, lightning, grain overlay.
+- Persistence: `blackwood_settings_v1` (same key). Verified at startup in the real game: an old-format save migrates (low -> all low fields), a new-format custom save is applied exactly, corrupt JSON falls back to Medium. Reset writes Medium to storage. Saves of the game itself are untouched.
+- Rain loop: no more per-drop array allocation (Node micro-benchmark of the loop: 0.074 ms -> 0.0095 ms per frame for 1,800 drops; 0.0048 ms at Light). Small, but it also removes 1,800 temporary arrays per frame.
+- View distance: camera far plane 150 -> 110 on Medium (90 on Low). FogExp2 0.027 leaves under 0.02% of the scene colour past 100 m, so the visible image should not change. Objects whose bounding sphere is within range (distance only, not frustum-adjusted, instanced cells counted whole): start 1,202 -> 901 (110 m) -> 740 (90 m); town 1,317 -> 1,173 -> 1,030; forest 1,109 -> 577 -> 386, forest triangles in range 667k -> 104k -> 79k. Real draw-call and FPS gain NOT measured.
+- Tried and removed: freezing static objects' matrices (`matrixAutoUpdate=false` on 1,191 objects). No frozen object moved during a play simulation, but the A/B timing showed no measurable gain (3.9 ms vs 4.1 ms vs 3.2 ms in one run, 7.0 / 7.7 / 7.1 in another), so it was removed rather than kept as an unproven risk.
+
+### Changed defaults (visible differences to Stage 7)
+- Medium view distance is now 110 m (was 150); Low is 90 m. Low now also hides film grain, uses simple fog, 900 rain lines and the flashlight without its beam texture (was already no shadows). High and Medium keep every effect.
+
+### NOT verified - needs a manual browser test
+- Everything about how it looks and runs on a real GPU: FPS, frame times, whether the 110 m view distance is visually identical, shadow quality differences, rain look at Light, flashlight beam change when switching Simple/Full at runtime (three.js may need a reload to rebuild the spot-light shader; if the beam looks wrong after switching, restart the game), fullscreen (browser-blocked in automation), antialiasing (still fixed at creation, not a setting).
+- Not done: vegetation density settings, distance-culling of vegetation cells beyond the camera far plane, merging static meshes, removing the 4 street-lamp point lights from the shader, shadow-caster reduction. No evidence was gathered that these are the bottleneck; measure with the console snippet first.
+- Regression tests: 37 checks (Node, fake DOM). They cover the settings logic, migration, persistence functions and wiring, not rendering.
+
+## Next: finish Stage 8 with real measurements (spawn/town/forest FPS, calls, triangles), then decide the next optimisation. Do NOT start Stage 9 before that.
