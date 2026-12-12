@@ -148,7 +148,7 @@ Rules: one stage per execution, minimal edits, no full-file prints, run npm run 
 ### Baseline (headless Chromium, 1-core sandbox, Medium preset, BEFORE changes; no GPU frame time possible, real renders crash the sandbox's software WebGL)
 - Scene: 1,939 objects, 1,269 meshes (275 instanced, 6,056 instances), ~697k triangles in the whole scene, 959 shadow casters, 135 materials, 720 geometries, 36 textures, 147 transparent meshes, 7 lights (4 point), 1 shadow-casting scene light plus the flashlight spot.
 - CPU: `game.frame()` game logic about 1.1-2.7 ms (sandbox speed varies between runs by up to 2x); full-scene `updateMatrixWorld` about 3-7 ms.
-- Per-frame draw calls, triangles, shadow-pass cost and FPS were NOT measured (see the console snippet in the chat: run it on the RTX 2050 and record spawn / town / forest).
+- Draw calls and triangles were measured in a later step (table below). FPS / GPU frame time still NOT measured: run the console snippet from the chat on the RTX 2050 at spawn / town / forest.
 
 ### Done and verified in a real page (rendering switched off in the page, real UI events, real game loop)
 - New `src/core/Graphics.js` (pure, unit-tested): presets Low/Medium/High, option lists, `normalizeSettings` (validates, clamps, migrates old `{sens,vol,gfx}` saves), `matchPreset` (shows "Custom"), `applyPreset`, shadow/rain tables.
@@ -159,12 +159,24 @@ Rules: one stage per execution, minimal edits, no full-file prints, run npm run 
 - View distance: camera far plane 150 -> 110 on Medium (90 on Low). FogExp2 0.027 leaves under 0.02% of the scene colour past 100 m, so the visible image should not change. Objects whose bounding sphere is within range (distance only, not frustum-adjusted, instanced cells counted whole): start 1,202 -> 901 (110 m) -> 740 (90 m); town 1,317 -> 1,173 -> 1,030; forest 1,109 -> 577 -> 386, forest triangles in range 667k -> 104k -> 79k. Real draw-call and FPS gain NOT measured.
 - Tried and removed: freezing static objects' matrices (`matrixAutoUpdate=false` on 1,191 objects). No frozen object moved during a play simulation, but the A/B timing showed no measurable gain (3.9 ms vs 4.1 ms vs 3.2 ms in one run, 7.0 / 7.7 / 7.1 in another), so it was removed rather than kept as an unproven risk.
 
+### Measured renderer.info (real WebGL render in headless Chromium with software GL, 160x100 viewport, one frame incl. shadow passes; +/-3% run-to-run noise from rain/enemies)
+| Preset / view | Spawn (0,44) | Town (0,-60) | Forest (-60,-120) |
+|---|---|---|---|
+| Stage 7 Medium (view 150 m, full veg shadows) | 837 calls / 578,650 tris | 731 / 539,583 | 288 / 443,784 |
+| Medium with 110 m view only | 627 / 472,088 | 700 / 481,682 | 272 / 449,682 |
+| **Medium now (110 m view + 24 m vegetation shadows)** | **574 / 297,448** | **624 / 285,608** | **200 / 244,855** |
+| Low | 371 / 260,162 | 229 / 203,182 | 116 / 196,030 |
+| High (150 m, unlimited vegetation shadows) | 894-914 / 581k-596k | 779 / 539,197 | not measured |
+Medium before to now: spawn -31% calls / -49% triangles, town -15% / -47%, forest -31% / -45%.
+- Where the cost is (Medium, town): no shadows 261 calls / 214k tris, flashlight shadow only 350 / 265k, full 700 / 481k, so the moon shadow pass is about half of all draw calls. At the spawn, instanced vegetation cells are about 97% of shadow-caster triangles (419k of 431k, whole-cell upper bound); in town the shadow casters are mostly big single meshes (walls) and sub-0.3 m props are only about 34 of 256 caster calls, so culling small props would not pay.
+- Change made from that: `SHADOW[...].vegDist` (Medium/Low 24 m, High unlimited). `World.collectShadowCasters()` records every instanced shadow caster once after the forest is built and `World.updateShadowCells()` (every 0.2 s) stops casting for cells more than vegDist from the player. Trees/bushes beyond 24 m no longer put shadows on the ground (the moon shadow box is 36 m, flashlight reach is shorter). Look at it in game: shadows of distant trees should not visibly pop at the edge; if they do, raise `vegDist` for Medium in Graphics.js.
+
 ### Changed defaults (visible differences to Stage 7)
-- Medium view distance is now 110 m (was 150); Low is 90 m. Low now also hides film grain, uses simple fog, 900 rain lines and the flashlight without its beam texture (was already no shadows). High and Medium keep every effect.
+- Medium view distance is now 110 m (was 150); Low is 90 m. Medium and Low vegetation shadows stop at 24 m from the player. Low now also hides film grain, uses simple fog, 900 rain lines and the flashlight without its beam texture (was already no shadows). High and Medium keep every effect.
 
 ### NOT verified - needs a manual browser test
 - Everything about how it looks and runs on a real GPU: FPS, frame times, whether the 110 m view distance is visually identical, shadow quality differences, rain look at Light, flashlight beam change when switching Simple/Full at runtime (three.js may need a reload to rebuild the spot-light shader; if the beam looks wrong after switching, restart the game), fullscreen (browser-blocked in automation), antialiasing (still fixed at creation, not a setting).
-- Not done: vegetation density settings, distance-culling of vegetation cells beyond the camera far plane, merging static meshes, removing the 4 street-lamp point lights from the shader, shadow-caster reduction. No evidence was gathered that these are the bottleneck; measure with the console snippet first.
-- Regression tests: 37 checks (Node, fake DOM). They cover the settings logic, migration, persistence functions and wiring, not rendering.
+- Not done: vegetation density settings, merging static meshes, removing the 4 street-lamp point lights from the shader, shadow-caster reduction. No evidence was gathered that these are the bottleneck; measure with the console snippet first.
+- Regression tests: 38 checks (Node, fake DOM). They cover the settings logic, migration, persistence functions and wiring, not rendering.
 
 ## Next: finish Stage 8 with real measurements (spawn/town/forest FPS, calls, triangles), then decide the next optimisation. Do NOT start Stage 9 before that.

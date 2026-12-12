@@ -17,10 +17,10 @@ export const PRESETS = {
   high:   { shadows: 'high',   lighting: 'full',   resolution: 2,   viewDist: 150, fog: 'full',   rain: 'full',  grain: true,  lightning: true },
 };
 export const SHADOW = {   // moon = the big directional shadow, flash = the flashlight spot shadow
-  off:    { moon: false, flash: false, moonSize: 1024, flashSize: 512,  ext: 36 },
-  low:    { moon: false, flash: true,  moonSize: 1024, flashSize: 512,  ext: 36 },
-  medium: { moon: true,  flash: true,  moonSize: 1024, flashSize: 1024, ext: 36 },
-  high:   { moon: true,  flash: true,  moonSize: 2048, flashSize: 2048, ext: 45 },
+  off:    { moon: false, flash: false, moonSize: 1024, flashSize: 512,  ext: 36, vegDist: 0 },
+  low:    { moon: false, flash: true,  moonSize: 1024, flashSize: 512,  ext: 36, vegDist: 24 },
+  medium: { moon: true,  flash: true,  moonSize: 1024, flashSize: 1024, ext: 36, vegDist: 24 },     // trees and bushes only cast shadows within vegDist metres of the player
+  high:   { moon: true,  flash: true,  moonSize: 2048, flashSize: 2048, ext: 45, vegDist: Infinity },
 };
 export const RAIN_COUNT = { off: 0, light: 900, full: 1800 };
 export const BRIGHTNESS = { min: 0.6, max: 1.6, def: 1 };

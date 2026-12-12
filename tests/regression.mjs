@@ -231,6 +231,14 @@ await test('Game/World/Player/UI consume the settings: exposure, far plane, pixe
   ok(/f\.map = s\.lighting === 'full'/.test(p));
   for (const id of ['btnApply', 'btnReset', 'setBright', 'setShadows', 'setLighting', 'setRes', 'setDist', 'setFog', 'setRain', 'setGrain', 'setBolt']) { ok(read('index.html').includes(`id="${id}"`), 'html ' + id); ok(u.includes(`'${id}'`), 'ui ' + id); }
 });
+await test('vegetation shadow distance: Medium limits it, High is unlimited, off/low tiers are consistent, World applies it', () => {
+  eq(G.SHADOW.high.vegDist, Infinity); ok(G.SHADOW.medium.vegDist > 0 && G.SHADOW.medium.vegDist < G.SHADOW.medium.ext, 'inside the shadow box'); ok(G.SHADOW.medium.vegDist <= G.SHADOW.high.vegDist);
+  for (const k of Object.keys(G.SHADOW)) ok(typeof G.SHADOW[k].vegDist === 'number', k);
+  const w = read('src/world/World.js'); ok(/collectShadowCasters\(\) \{/.test(w) && /this\.collectShadowCasters\(\);/.test(w) && /updateShadowCells\(dt, p\) \{/.test(w));
+  ok(w.indexOf('this.collectShadowCasters();') > w.indexOf('this.buildForest();'), 'collected after vegetation is built'); ok(/this\.updateShadowCells\(dt, p\);/.test(w)); ok(/this\.vegDist = sh\.vegDist/.test(w));
+  ok(/d === Infinity \|\| Math\.hypot/.test(w), 'High restores every cell');
+});
+
 await test('rain update no longer allocates a temporary array per drop', () => { const w = read('src/world/World.js'); ok(!/a\.set\(\[x, y, z/.test(w)); });
 
 console.log('Project integrity');

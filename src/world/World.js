@@ -63,6 +63,7 @@ export class World {
     buildPlaces(this);   // church, gas station, sawmill, camp, containers, hospital...
     buildLoot(this);     // resolves every loot slot registered above through the loot tables
     this.buildForest();   // last: vegetation avoids everything built before it
+    this.collectShadowCasters();
   }
 
   addCollider(x, z, w, d, h = 20) {
@@ -269,9 +270,28 @@ export class World {
   }
 
   // Moon shadows follow the player; quality sets resolution and range (off on Low)
+  // Instanced vegetation cells are the heaviest shadow casters (measured: ~90% of the shadow-pass triangles at the spawn).
+  // Cells farther than SHADOW[...].vegDist from the player stop casting; nearby ones keep their full shadows.
+  collectShadowCasters() {
+    this.scene.updateMatrixWorld(true);
+    this.shadowCells = [];
+    this.scene.traverse(o => {
+      if (!o.isInstancedMesh || !o.castShadow) return;
+      if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+      const c = o.geometry.boundingSphere.center.clone().applyMatrix4(o.matrixWorld);
+      this.shadowCells.push({ mesh: o, x: c.x, z: c.z, r: o.geometry.boundingSphere.radius });
+    });
+    this.shadowCullT = 0;
+  }
+  updateShadowCells(dt, p) {
+    this.shadowCullT -= dt; if (this.shadowCullT > 0) return; this.shadowCullT = 0.2;
+    const d = this.vegDist;
+    for (const c of this.shadowCells) c.mesh.castShadow = d === Infinity || Math.hypot(c.x - p.x, c.z - p.z) - c.r <= d;
+  }
+
   setQuality(q) {
     const s = asSettings(q), sh = SHADOW[s.shadows], m = this.moon, c = m.shadow.camera;
-    this.shSize = sh.moonSize; this.shExt = sh.ext;
+    this.shSize = sh.moonSize; this.shExt = sh.ext; this.vegDist = sh.vegDist; if (this.shadowCells) this.shadowCullT = 0;
     m.castShadow = sh.moon;
     m.shadow.mapSize.set(this.shSize, this.shSize);
     c.left = c.bottom = -this.shExt; c.right = c.top = this.shExt; c.near = 1; c.far = 160; c.updateProjectionMatrix();
@@ -378,6 +398,7 @@ export class World {
   }
 
   update(dt, p, t) {
+    this.updateShadowCells(dt, p);
     if (this.moon.castShadow) {   // snap the shadow frustum to whole texels so shadows do not shimmer while moving
       const st = (2 * this.shExt / this.shSize) * 8, sx = Math.round(p.x / st) * st, sz = Math.round(p.z / st) * st;
       this.moon.target.position.set(sx, 0, sz); this.moon.position.set(sx - 48, 42, sz + 26);
