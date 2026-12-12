@@ -1,5 +1,6 @@
 import { Save } from '../save/Save.js';
 import { SUPPLY, supplyCount } from '../core/Supplies.js';
+import { PRESETS, applyPreset, matchPreset, normalizeSettings, defaultSettings, BASE_EXPOSURE } from '../core/Graphics.js';
 
 const $ = id => document.getElementById(id);
 
@@ -13,16 +14,23 @@ export class UI {
     $('btnSave').onclick = () => { this.toast(game.save() ? 'Game saved' : 'Save failed'); };
     $('btnPSettings').onclick = () => this.openSettings('pause');
     $('btnQuit').onclick = () => game.quitToMenu();
-    $('btnBack').onclick = () => { this.show('settings', false); this.show(this.settingsFrom, true); };
+    $('btnBack').onclick = () => { this.g.applySettings(); this.show('settings', false); this.show(this.settingsFrom, true); };   // applySettings also drops an unapplied brightness preview
     $('btnFull').onclick = () => {
       if (document.fullscreenElement) document.exitFullscreen();
       else document.documentElement.requestFullscreen().catch(() => this.toast('Fullscreen was blocked by the browser'));
     };
     const s = game.settings;
-    $('setSens').value = s.sens; $('setVol').value = s.vol; $('setGfx').value = s.gfx;
-    $('setSens').oninput = e => { s.sens = +e.target.value; this.apply(); };
-    $('setVol').oninput = e => { s.vol = +e.target.value; this.apply(); };
-    $('setGfx').onchange = e => { s.gfx = e.target.value; this.apply(); };
+    // Mouse sensitivity and volume still apply live. Graphics choices are staged in this.draft until Apply.
+    $('setSens').oninput = e => { s.sens = +e.target.value; this.draft.sens = s.sens; this.apply(); };
+    $('setVol').oninput = e => { s.vol = +e.target.value; this.draft.vol = s.vol; this.apply(); };
+    $('setBright').oninput = e => { this.draft.brightness = +e.target.value; this.g.renderer.toneMappingExposure = BASE_EXPOSURE * this.draft.brightness; };   // live preview
+    $('setGfx').onchange = e => { this.draft = applyPreset(this.draft, e.target.value); this.fillSettings(); };
+    const bind = (id, key, conv = v => v) => { $(id).onchange = e => { this.draft[key] = conv(e.target.type === 'checkbox' ? e.target.checked : e.target.value); this.draft.gfx = matchPreset(this.draft); this.fillSettings(); }; };
+    bind('setShadows', 'shadows'); bind('setLighting', 'lighting'); bind('setRes', 'resolution', Number); bind('setDist', 'viewDist', Number);
+    bind('setFog', 'fog'); bind('setRain', 'rain'); bind('setGrain', 'grain'); bind('setBolt', 'lightning');
+    $('btnApply').onclick = () => { Object.assign(this.g.settings, this.draft); this.apply(); this.draft = { ...this.g.settings }; this.fillSettings(); this.toast('Settings applied'); };
+    $('btnReset').onclick = () => { Object.assign(this.g.settings, defaultSettings()); this.apply(); this.draft = { ...this.g.settings }; this.fillSettings(); this.toast('Settings reset to defaults'); };
+    this.draft = { ...s }; this.fillSettings();
     this.refreshMenu();
     const c = document.createElement('canvas'); c.width = c.height = 160;
     const g = c.getContext('2d'), d = g.createImageData(160, 160);
@@ -32,9 +40,15 @@ export class UI {
   }
 
   apply() { Save.saveSettings(this.g.settings); this.g.applySettings(); }
+  fillSettings() {   // shows this.draft in the controls
+    const d = this.draft;
+    $('setSens').value = d.sens; $('setVol').value = d.vol; $('setBright').value = d.brightness; $('setGfx').value = d.gfx;
+    $('setShadows').value = d.shadows; $('setLighting').value = d.lighting; $('setRes').value = String(d.resolution); $('setDist').value = String(d.viewDist);
+    $('setFog').value = d.fog; $('setRain').value = d.rain; $('setGrain').checked = d.grain; $('setBolt').checked = d.lightning;
+  }
   refreshMenu() { $('btnContinue').disabled = !Save.hasSave(); }
   show(id, on) { $(id).classList.toggle('hidden', !on); }
-  openSettings(from) { this.settingsFrom = from; this.show(from, false); this.show('settings', true); }
+  openSettings(from) { this.draft = { ...this.g.settings }; this.fillSettings(); this.settingsFrom = from; this.show(from, false); this.show('settings', true); }
 
   showMenu() { ['pause', 'settings', 'hud', 'doc', 'inventory'].forEach(i => this.show(i, false)); this.refreshMenu(); this.show('menu', true); }
   showPause(on) { this.show('pause', on); if (!on) this.show('settings', false); }
