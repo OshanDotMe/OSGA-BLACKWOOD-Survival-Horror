@@ -28,6 +28,7 @@ export class UI {
     const bind = (id, key, conv = v => v) => { $(id).onchange = e => { this.draft[key] = conv(e.target.type === 'checkbox' ? e.target.checked : e.target.value); this.draft.gfx = matchPreset(this.draft); this.fillSettings(); }; };
     bind('setShadows', 'shadows'); bind('setLighting', 'lighting'); bind('setRes', 'resolution', Number); bind('setDist', 'viewDist', Number);
     bind('setFog', 'fog'); bind('setRain', 'rain'); bind('setGrain', 'grain'); bind('setBolt', 'lightning');
+    $('setPerf').onchange = e => { s.perf = e.target.checked; this.draft.perf = s.perf; this.apply(); };
     $('btnApply').onclick = () => { Object.assign(this.g.settings, this.draft); this.apply(); this.draft = { ...this.g.settings }; this.fillSettings(); this.toast('Settings applied'); };
     $('btnReset').onclick = () => { Object.assign(this.g.settings, defaultSettings()); this.apply(); this.draft = { ...this.g.settings }; this.fillSettings(); this.toast('Settings reset to defaults'); };
     this.draft = { ...s }; this.fillSettings();
@@ -44,7 +45,7 @@ export class UI {
     const d = this.draft;
     $('setSens').value = d.sens; $('setVol').value = d.vol; $('setBright').value = d.brightness; $('setGfx').value = d.gfx;
     $('setShadows').value = d.shadows; $('setLighting').value = d.lighting; $('setRes').value = String(d.resolution); $('setDist').value = String(d.viewDist);
-    $('setFog').value = d.fog; $('setRain').value = d.rain; $('setGrain').checked = d.grain; $('setBolt').checked = d.lightning;
+    $('setFog').value = d.fog; $('setRain').value = d.rain; $('setGrain').checked = d.grain; $('setBolt').checked = d.lightning; $('setPerf').checked = !!d.perf;
   }
   refreshMenu() { $('btnContinue').disabled = !Save.hasSave(); }
   show(id, on) { $(id).classList.toggle('hidden', !on); }

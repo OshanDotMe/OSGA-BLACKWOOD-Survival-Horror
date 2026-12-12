@@ -39,7 +39,7 @@ export function matchPreset(s) {
 export function normalizeSettings(raw) {
   const r = raw && typeof raw === 'object' ? raw : {};
   const base = PRESETS[r.gfx] || PRESETS[DEFAULT_PRESET];   // missing fields come from the saved preset name (migrates old saves)
-  const s = { sens: num(r.sens, 0.3, 2.5, 1), vol: num(r.vol, 0, 1, 0.8), brightness: num(r.brightness, BRIGHTNESS.min, BRIGHTNESS.max, BRIGHTNESS.def) };
+  const s = { sens: num(r.sens, 0.3, 2.5, 1), vol: num(r.vol, 0, 1, 0.8), brightness: num(r.brightness, BRIGHTNESS.min, BRIGHTNESS.max, BRIGHTNESS.def), perf: r.perf === true };   // perf = show the performance readout (not part of any preset)
   for (const k of GFX_KEYS) s[k] = pick(r[k], OPTIONS[k], base[k]);
   s.gfx = matchPreset(s);
   return s;

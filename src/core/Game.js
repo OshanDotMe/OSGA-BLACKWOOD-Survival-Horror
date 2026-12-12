@@ -1,4 +1,5 @@
 import { BASE_EXPOSURE, normalizeSettings } from './Graphics.js';
+import { PerfStats, formatPerf } from './Perf.js';
 import * as THREE from 'three';
 import { Player } from '../player/Player.js';
 import { World } from '../world/World.js';
@@ -23,7 +24,7 @@ const LIVE = ['playing', 'reading', 'inventory', 'hidden'];
 export class Game {
   constructor() {
     this.state = 'menu';   // menu | playing | reading | inventory | hidden | paused | dead
-    this.settings = Save.loadSettings();
+    this.settings = Save.loadSettings(); this.perf = new PerfStats(); this.perfT = 0;
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -63,6 +64,7 @@ export class Game {
     this.renderer.toneMappingExposure = BASE_EXPOSURE * s.brightness;
     this.camera.far = s.viewDist;
     this.player.setQuality(s); this.world.setQuality(s);
+    const perfEl = document.getElementById('perf'); if (perfEl) { perfEl.classList.toggle('hidden', !s.perf); this.perf.reset(); }
     const grain = document.getElementById('grain'); if (grain) grain.style.display = s.grain ? '' : 'none';
     this.player.sens = s.sens; this.audio.setVolume(s.vol); this.resize();
   }
@@ -75,6 +77,7 @@ export class Game {
       if (e.repeat) return;
       this.player.keys[e.code] = true;
       if (e.code === 'KeyF' && this.state === 'playing' && this.player.toggleFlash()) { this.audio.click(); this.noiseBoost = Math.max(this.noiseBoost, 3); }
+      if (e.code === 'F3') { e.preventDefault(); this.settings.perf = !this.settings.perf; Save.saveSettings(this.settings); this.applySettings(); if (this.ui.fillSettings && this.ui.draft) { this.ui.draft.perf = this.settings.perf; this.ui.fillSettings(); } }
       if (e.code === 'KeyE') this.onInteract();
       if (e.code === 'KeyH' && ['playing', 'inventory', 'hidden'].includes(this.state)) this.quickHeal();
       if (e.code === 'Tab') this.toggleInventory();
@@ -380,7 +383,7 @@ export class Game {
   }
 
   frame() {
-    const dt = Math.min(this.clock.getDelta(), 0.05); this.time += dt;
+    const cpu0 = performance.now(), rawDt = this.clock.getDelta(), dt = Math.min(rawDt, 0.05); this.time += dt;
     this.noiseBoost = Math.max(0, this.noiseBoost - dt * 4);
     if (this.state === 'playing') {
       this.player.update(dt, this.time);
@@ -411,5 +414,9 @@ export class Game {
     this.audio.lx = this.camera.position.x; this.audio.lz = this.camera.position.z;
     this.audio.update(this.camera, this.time, this.player.pos);
     this.renderer.render(this.scene, this.camera);
+    if (this.settings.perf) {   // readout: frame interval from the clock, cpu time inside frame(), draw calls from the renderer
+      this.perf.record(rawDt, performance.now() - cpu0); this.perfT -= rawDt;
+      if (this.perfT <= 0) { this.perfT = 0.5; const i = this.renderer.info, el = document.getElementById('perf'); if (el) el.textContent = formatPerf(this.perf.snapshot(), { calls: i.render.calls, triangles: i.render.triangles, geometries: i.memory.geometries, textures: i.memory.textures }, this.settings.gfx); }
+    }
   }
 }

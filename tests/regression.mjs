@@ -239,6 +239,25 @@ await test('vegetation shadow distance: Medium limits it, High is unlimited, off
   ok(/d === Infinity \|\| Math\.hypot/.test(w), 'High restores every cell');
 });
 
+const PF = await import(pathToFileURL(path.join(SRC, 'core/Perf.js')).href);
+await test('PerfStats: averages, 1% low, ring buffer, and it ignores hitches / first frame / bad input', () => {
+  const ps = new PF.PerfStats(100); eq(ps.snapshot(), null); ps.record(0, 5); ps.record(-1, 5); ps.record(NaN, 5); ps.record(2.5, 5); eq(ps.snapshot(), null, 'invalid frames ignored');
+  for (let i = 0; i < 99; i++) ps.record(0.010, 4); ps.record(0.100, 9);
+  const s = ps.snapshot(); eq(s.frames, 100); ok(Math.abs(s.ms - 10.9) < 0.01, 'avg ms ' + s.ms); ok(Math.abs(s.fps - 1000 / 10.9) < 0.01); ok(Math.abs(s.low1Fps - 10) < 0.01, '1% low = the one 100 ms frame: ' + s.low1Fps); eq(Math.round(s.maxMs), 100); ok(Math.abs(s.cpuMs - 4.05) < 0.01);
+  for (let i = 0; i < 300; i++) ps.record(0.020, 1); eq(ps.snapshot().frames, 100, 'ring buffer capped'); eq(Math.round(ps.snapshot().fps), 50); ps.reset(); eq(ps.snapshot(), null);
+});
+await test('formatPerf shows fps, frame time, cpu, calls, triangles and the preset; tolerates missing info', () => {
+  const ps = new PF.PerfStats(); for (let i = 0; i < 10; i++) ps.record(1 / 60, 3.2);
+  const t = PF.formatPerf(ps.snapshot(), { calls: 574, triangles: 297448, geometries: 700, textures: 36 }, 'medium');
+  ok(/60 fps/.test(t) && /16\.7 ms/.test(t) && /cpu 3\.2 ms/.test(t) && /calls 574/.test(t) && /tris 297k/.test(t) && /preset medium/.test(t) && /\[F3\]/.test(t), t);
+  eq(PF.formatPerf(null), 'measuring...'); ok(/calls -/.test(PF.formatPerf(ps.snapshot())));
+});
+await test('perf readout setting: persisted boolean, not part of any preset, F3 and checkbox wired, frame() records it', () => {
+  eq(G.normalizeSettings({}).perf, false); eq(G.normalizeSettings({ perf: true }).perf, true); eq(G.normalizeSettings({ perf: 'yes' }).perf, false);
+  eq(G.normalizeSettings({ gfx: 'high', perf: true }).gfx, 'high', 'perf does not turn a preset into custom'); eq(G.applyPreset(G.normalizeSettings({ perf: true }), 'low').perf, true);
+  const g = read('src/core/Game.js'); ok(/e\.code === 'F3'/.test(g) && /this\.settings\.perf/.test(g) && /formatPerf\(/.test(g) && /rawDt/.test(g)); ok(read('index.html').includes('id="perf"') && read('index.html').includes('id="setPerf"')); ok(read('src/ui/UI.js').includes("'setPerf'"));
+});
+
 await test('rain update no longer allocates a temporary array per drop', () => { const w = read('src/world/World.js'); ok(!/a\.set\(\[x, y, z/.test(w)); });
 
 console.log('Project integrity');

@@ -24,6 +24,7 @@ input[type=range]{accent-color:var(--rust)}
 #objective{position:absolute;top:22px;left:26px;max-width:380px;color:var(--bone);opacity:.8;font-style:italic;text-shadow:0 1px 4px #000}
 #prompt{position:absolute;left:50%;top:58%;transform:translateX(-50%);color:var(--bone);text-shadow:0 1px 6px #000}
 #toast{position:absolute;left:50%;bottom:90px;transform:translateX(-50%);color:var(--moss);text-shadow:0 1px 6px #000}
+#perf{position:fixed;left:10px;top:10px;z-index:30;white-space:pre;font:12px/1.35 ui-monospace,Consolas,monospace;color:#9fd39f;background:rgba(0,0,0,.55);padding:6px 9px;border-radius:4px;pointer-events:none}
 #supplies{position:absolute;right:26px;bottom:24px;display:flex;gap:14px;font-size:13px;color:var(--bone);text-shadow:0 1px 4px #000}
 #supplies span{opacity:.85}#supplies span.none{opacity:.3}#supplies small{color:var(--dim)}
 #bars{position:absolute;left:26px;bottom:24px;display:flex;flex-direction:column;gap:7px;width:190px}
