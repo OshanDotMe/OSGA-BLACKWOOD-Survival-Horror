@@ -1,0 +1,97 @@
+{
+  "version": 1,
+  "generated": "2026-12-14",
+  "licence": "CC0 1.0",
+  "source": "ambientCG",
+  "slots": {
+    "grass": {
+      "asset": "Ground037",
+      "url": "https://ambientcg.com/view?id=Ground037",
+      "ao": "grass/ao.jpg",
+      "bytes": 5969056,
+      "albedo": "grass/albedo.jpg",
+      "normal": "grass/normal.jpg",
+      "rough": "grass/rough.jpg",
+      "width": 1024,
+      "height": 1024
+    },
+    "dirt": {
+      "asset": "Ground071",
+      "url": "https://ambientcg.com/view?id=Ground071",
+      "ao": "dirt/ao.jpg",
+      "bytes": 5287453,
+      "albedo": "dirt/albedo.jpg",
+      "normal": "dirt/normal.jpg",
+      "rough": "dirt/rough.jpg",
+      "width": 1024,
+      "height": 1024
+    },
+    "asphalt": {
+      "asset": "Asphalt033",
+      "url": "https://ambientcg.com/view?id=Asphalt033",
+      "ao": "asphalt/ao.jpg",
+      "bytes": 5088983,
+      "albedo": "asphalt/albedo.jpg",
+      "normal": "asphalt/normal.jpg",
+      "rough": "asphalt/rough.jpg",
+      "width": 1024,
+      "height": 1024
+    },
+    "concrete": {
+      "asset": "Concrete040",
+      "url": "https://ambientcg.com/view?id=Concrete040",
+      "ao": "concrete/ao.jpg",
+      "bytes": 4921109,
+      "albedo": "concrete/albedo.jpg",
+      "normal": "concrete/normal.jpg",
+      "rough": "concrete/rough.jpg",
+      "width": 1024,
+      "height": 1024
+    },
+    "brick": {
+      "asset": "Bricks026",
+      "url": "https://ambientcg.com/view?id=Bricks026",
+      "ao": "brick/ao.jpg",
+      "bytes": 5260866,
+      "albedo": "brick/albedo.jpg",
+      "normal": "brick/normal.jpg",
+      "rough": "brick/rough.jpg",
+      "width": 1024,
+      "height": 1024
+    },
+    "plaster": {
+      "asset": "PaintedPlaster015",
+      "url": "https://ambientcg.com/view?id=PaintedPlaster015",
+      "ao": "plaster/ao.jpg",
+      "bytes": 4332426,
+      "albedo": "plaster/albedo.jpg",
+      "normal": "plaster/normal.jpg",
+      "rough": "plaster/rough.jpg",
+      "width": 1024,
+      "height": 1024
+    },
+    "wood": {
+      "asset": "WoodSiding008",
+      "url": "https://ambientcg.com/view?id=WoodSiding008",
+      "ao": "wood/ao.jpg",
+      "bytes": 3266230,
+      "albedo": "wood/albedo.jpg",
+      "metal": "wood/metal.jpg",
+      "normal": "wood/normal.jpg",
+      "rough": "wood/rough.jpg",
+      "width": 1024,
+      "height": 1024
+    },
+    "roof": {
+      "asset": "RoofingTiles008",
+      "url": "https://ambientcg.com/view?id=RoofingTiles008",
+      "ao": "roof/ao.jpg",
+      "bytes": 4117172,
+      "albedo": "roof/albedo.jpg",
+      "normal": "roof/normal.jpg",
+      "rough": "roof/rough.jpg",
+      "width": 1024,
+      "height": 1024
+    }
+  }
+}

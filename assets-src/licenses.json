@@ -1,1 +1,82 @@
-[]
+[
+  {
+    "id": "texture:Ground037",
+    "kind": "texture",
+    "slot": "grass",
+    "source": "ambientCG",
+    "url": "https://ambientcg.com/view?id=Ground037",
+    "license": "CC0 1.0 (ambientCG Public Domain)",
+    "downloaded": "2026-12-14",
+    "note": "verify the licence line on the asset page when downloading"
+  },
+  {
+    "id": "texture:Ground071",
+    "kind": "texture",
+    "slot": "dirt",
+    "source": "ambientCG",
+    "url": "https://ambientcg.com/view?id=Ground071",
+    "license": "CC0 1.0 (ambientCG Public Domain)",
+    "downloaded": "2026-12-14",
+    "note": "verify the licence line on the asset page when downloading"
+  },
+  {
+    "id": "texture:Asphalt033",
+    "kind": "texture",
+    "slot": "asphalt",
+    "source": "ambientCG",
+    "url": "https://ambientcg.com/view?id=Asphalt033",
+    "license": "CC0 1.0 (ambientCG Public Domain)",
+    "downloaded": "2026-12-14",
+    "note": "verify the licence line on the asset page when downloading"
+  },
+  {
+    "id": "texture:Concrete040",
+    "kind": "texture",
+    "slot": "concrete",
+    "source": "ambientCG",
+    "url": "https://ambientcg.com/view?id=Concrete040",
+    "license": "CC0 1.0 (ambientCG Public Domain)",
+    "downloaded": "2026-12-14",
+    "note": "verify the licence line on the asset page when downloading"
+  },
+  {
+    "id": "texture:Bricks026",
+    "kind": "texture",
+    "slot": "brick",
+    "source": "ambientCG",
+    "url": "https://ambientcg.com/view?id=Bricks026",
+    "license": "CC0 1.0 (ambientCG Public Domain)",
+    "downloaded": "2026-12-14",
+    "note": "verify the licence line on the asset page when downloading"
+  },
+  {
+    "id": "texture:PaintedPlaster015",
+    "kind": "texture",
+    "slot": "plaster",
+    "source": "ambientCG",
+    "url": "https://ambientcg.com/view?id=PaintedPlaster015",
+    "license": "CC0 1.0 (ambientCG Public Domain)",
+    "downloaded": "2026-12-14",
+    "note": "verify the licence line on the asset page when downloading"
+  },
+  {
+    "id": "texture:WoodSiding008",
+    "kind": "texture",
+    "slot": "wood",
+    "source": "ambientCG",
+    "url": "https://ambientcg.com/view?id=WoodSiding008",
+    "license": "CC0 1.0 (ambientCG Public Domain)",
+    "downloaded": "2026-12-14",
+    "note": "verify the licence line on the asset page when downloading"
+  },
+  {
+    "id": "texture:RoofingTiles008",
+    "kind": "texture",
+    "slot": "roof",
+    "source": "ambientCG",
+    "url": "https://ambientcg.com/view?id=RoofingTiles008",
+    "license": "CC0 1.0 (ambientCG Public Domain)",
+    "downloaded": "2026-12-14",
+    "note": "verify the licence line on the asset page when downloading"
+  }
+]

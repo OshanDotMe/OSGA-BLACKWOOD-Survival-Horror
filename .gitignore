@@ -1,4 +1,3 @@
-
 node_modules/
 dist/
 .env
@@ -7,3 +6,7 @@ dist/
 .DS_Store
 Thumbs.db
 .vscode/
+
+# photo texture downloads (zips / unzipped folders) are inputs, not source; the imported JPEGs in public/assets/textures are kept
+assets-src/textures/*
+!assets-src/textures/README.txt

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { canvasTex, noiseTex, hex, mulberry } from './Tex.js';
 import { Merger, CAT, mkGeo, addParts } from './Furniture.js';
+import { materials as lib } from './Materials.js';
 
 // Unique house exteriors (roof types, damaged windows/doors, porches, decals) and furnished interiors with their own layouts.
 // Interiors are written in a local frame: +x points at the front door, z runs along the wall, inner bounds x +-4.35, z +-5.35.
@@ -23,8 +24,10 @@ export function style() {
     detail: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85, metalness: .05 }),
     glass: new THREE.MeshStandardMaterial({ color: 0x04080a, roughness: .1, metalness: .5 }),
     decal: Object.fromEntries(Object.entries(D).map(([k, t]) => [k, dm(t, k === 'blood' || k === 'hand' ? .25 : .9)])),
-    walls: ['#6b6244', '#4f5d4a', '#5a6670', '#7a4a3c', '#8a8473', '#5e4a38'].map(c => { const t = noiseTex(c, 70, 2, 2, true); return new THREE.MeshStandardMaterial({ map: t, bumpMap: t, bumpScale: 1.2, roughness: .95 }); }),
-    roofs: ['#2a2420', '#1f2326', '#3a2a22', '#2c3326'].map(c => { const t = noiseTex(c, 80, 4, 4, true); return new THREE.MeshStandardMaterial({ map: t, bumpMap: t, bumpScale: 1.5, roughness: 1 }); }),
+    // exterior walls: painted plaster x3, brick, concrete, weathered wood (same six tints/slots as before, now real PBR materials; tint = colour multiplier)
+    walls: [lib.material('plaster', { tint: '#9b9272' }), lib.material('plaster', { tint: '#7f9378' }), lib.material('plaster', { tint: '#86979f' }),
+      lib.material('brick', { tint: '#d6cdc4' }), lib.material('concrete', { tint: '#b8b19f' }), lib.material('wood', { tint: '#d6c0a4' })],
+    roofs: ['#d2c9c0', '#b9bec6', '#dab9a8', '#bac6b2'].map(c => lib.material('roof', { tint: c })),
     tile: new THREE.MeshStandardMaterial({ map: tile, roughness: .4 }),
     carpet: new THREE.MeshStandardMaterial({ map: noiseTex('#3a2c30', 50, 3, 3), roughness: 1 })
   };

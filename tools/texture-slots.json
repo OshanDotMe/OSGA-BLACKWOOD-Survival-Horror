@@ -1,0 +1,93 @@
+{
+  "_comment": "The CC0 photo-texture sets BLACKWOOD can use. Download the 1K-JPG zip of each asset from the page URL and put the zip (or its unzipped folder) into assets-src/textures/, then run: npm run textures:import. Every set below was found on its own ambientCG page on 13 Dec 2026; ambientCG states its assets are released under the Public Domain / CC0 1.0 licence. Re-check the licence line on each page when you download and keep the licenses.json entry the importer writes. 'neededNow': false means the slot exists but nothing in the world uses it yet (planned for Phase 2 terrain / Phase 3 props and foundations); download those later.",
+  "licence": "CC0 1.0",
+  "source": "ambientCG",
+  "size": "1K-JPG",
+  "slots": {
+    "grass": {
+      "asset": "Ground037",
+      "url": "https://ambientcg.com/view?id=Ground037",
+      "what": "Damp earth, grass, moss, overgrown woodland ground (photogrammetry, 2.1 m)",
+      "zipMB": 10,
+      "neededNow": true
+    },
+    "forest": {
+      "asset": "Ground038",
+      "url": "https://ambientcg.com/view?id=Ground038",
+      "what": "Forest floor: branches, dirt, leaves, sticks (photogrammetry)",
+      "zipMB": 10,
+      "neededNow": false
+    },
+    "dirt": {
+      "asset": "Ground071",
+      "url": "https://ambientcg.com/view?id=Ground071",
+      "what": "Dirt and mud with sticks (photogrammetry, 1.75 m)",
+      "zipMB": 9,
+      "neededNow": true
+    },
+    "asphalt": {
+      "asset": "Asphalt033",
+      "url": "https://ambientcg.com/view?id=Asphalt033",
+      "what": "Dark charcoal granular rough matte road asphalt (photogrammetry, 2.5 m)",
+      "zipMB": 9,
+      "neededNow": true
+    },
+    "concrete": {
+      "asset": "Concrete040",
+      "url": "https://ambientcg.com/view?id=Concrete040",
+      "what": "Rough brown concrete (photogrammetry, 1.4 m)",
+      "zipMB": 9,
+      "neededNow": true
+    },
+    "brick": {
+      "asset": "Bricks026",
+      "url": "https://ambientcg.com/view?id=Bricks026",
+      "what": "Old red vintage brick wall",
+      "zipMB": 9,
+      "neededNow": true
+    },
+    "plaster": {
+      "asset": "PaintedPlaster015",
+      "url": "https://ambientcg.com/view?id=PaintedPlaster015",
+      "what": "Old broken painted plaster wall, white (bare brick shows through)",
+      "zipMB": 8,
+      "neededNow": true
+    },
+    "wood": {
+      "asset": "WoodSiding008",
+      "url": "https://ambientcg.com/view?id=WoodSiding008",
+      "what": "Dark grunge mossy nailed plank siding",
+      "zipMB": 7,
+      "alternative": "WoodSiding010 (weathered shingled siding) if you prefer a lighter look",
+      "neededNow": true
+    },
+    "metal": {
+      "asset": "Metal056C",
+      "url": "https://ambientcg.com/view?id=Metal056C",
+      "what": "Damaged rusted scratched iron (has a metalness map)",
+      "zipMB": 7,
+      "neededNow": false
+    },
+    "roof": {
+      "asset": "RoofingTiles008",
+      "url": "https://ambientcg.com/view?id=RoofingTiles008",
+      "what": "Dirty brown modern roofing tiles with moss",
+      "zipMB": 7,
+      "neededNow": true
+    },
+    "stone": {
+      "asset": "Rock043L",
+      "url": "https://ambientcg.com/view?id=Rock043L",
+      "what": "Rough grey rock (photogrammetry, 1.8 m)",
+      "zipMB": 9,
+      "neededNow": false
+    }
+  },
+  "deferred": {
+    "asphalt_damaged": {
+      "asset": "Asphalt019",
+      "url": "https://ambientcg.com/view?id=Asphalt019",
+      "phase": "Phase 2 (road wear, potholes) - do not download yet"
+    }
+  }
+}

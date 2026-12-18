@@ -260,6 +260,108 @@ await test('perf readout setting: persisted boolean, not part of any preset, F3 
 
 await test('rain update no longer allocates a temporary array per drop', () => { const w = read('src/world/World.js'); ok(!/a\.set\(\[x, y, z/.test(w)); });
 
+console.log('Phase 1: material foundation');
+const PT = await import(pathToFileURL(path.join(SRC, 'world/ProcTex.js')).href);
+const MT = await import(pathToFileURL(path.join(SRC, 'world/Materials.js')).href);
+const THREE3 = await import('three');
+const cp = await import('child_process'); const os = await import('os');
+await test('procedural textures: every kind generates valid, deterministic albedo / normal / roughness (and metalness only for metal)', () => {
+  for (const k of PT.KINDS) {
+    const a = PT.generate(k, { size: 128, seed: 7 }), b = PT.generate(k, { size: 128, seed: 7 }), c = PT.generate(k, { size: 128, seed: 8 });
+    eq(a.albedo.length, 128 * 128 * 4, k); eq(Buffer.compare(Buffer.from(a.albedo), Buffer.from(b.albedo)), 0, k + ' must be deterministic'); ok(Buffer.compare(Buffer.from(a.albedo), Buffer.from(c.albedo)) !== 0, k + ' must depend on the seed');
+    let mean = 0, bad = 0; for (let i = 0; i < a.albedo.length; i += 4) { mean += a.albedo[i] + a.albedo[i + 1] + a.albedo[i + 2]; eq(a.albedo[i + 3], 255, k + ' alpha'); }
+    mean /= (a.albedo.length / 4) * 3; ok(mean > 15 && mean < 215, `${k} mean albedo ${mean.toFixed(0)}`);
+    for (let i = 0; i < a.normal.length; i += 4) { const x = a.normal[i] / 127.5 - 1, y = a.normal[i + 1] / 127.5 - 1, z = a.normal[i + 2] / 127.5 - 1; if (Math.abs(Math.hypot(x, y, z) - 1) > 0.06 || z <= 0) bad++; }
+    eq(bad, 0, k + ' normals must be unit length and point out of the surface');
+    eq(!!a.metal, k === 'metal', k + ' metalness map');
+  }
+  eq(PT.KINDS.length, 12); for (const k of Object.keys(MT.SLOTS)) ok(PT.KINDS.includes(MT.SLOTS[k].kind), 'slot ' + k);
+});
+await test('procedural textures tile seamlessly (opposite edges match as well as neighbouring pixels)', () => {
+  for (const k of PT.KINDS) { const t = PT.generate(k, { size: 256, seed: 7 }); ok(PT.seamRatio(t.albedo, 256) < 3.2, `${k} albedo seam ${PT.seamRatio(t.albedo, 256).toFixed(2)}`); ok(PT.seamRatio(t.normal, 256) < 2, `${k} normal seam ${PT.seamRatio(t.normal, 256).toFixed(2)}`); }
+  const grad = new Uint8ClampedArray(64 * 64 * 4); for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) { const i = (y * 64 + x) * 4; grad[i] = grad[i + 1] = grad[i + 2] = x * 4; grad[i + 3] = 255; }
+  ok(PT.seamRatio(grad, 64) > 20, 'the seam detector itself must flag a non-tiling gradient');
+});
+await test('roughness is varied where it should be (asphalt, dirt, metal) and metal is patchy', () => {
+  const range = t => { let lo = 255, hi = 0; for (let i = 0; i < t.rough.length; i += 4) { lo = Math.min(lo, t.rough[i]); hi = Math.max(hi, t.rough[i]); } return hi - lo; };
+  for (const k of ['asphalt', 'dirt', 'metal']) ok(range(PT.generate(k, { size: 128, seed: 3 })) > 40, k + ' roughness range');
+  const m = PT.generate('metal', { size: 128, seed: 3 }); let lo = 0, hi = 0; for (let i = 0; i < m.metal.length; i += 4) { if (m.metal[i] < 60) lo++; if (m.metal[i] > 190) hi++; } ok(lo > 500 && hi > 500, `metalness must mix metal (${hi}) and rust (${lo})`);
+});
+await test('generating all 12 materials at the shipped 512 px size stays inside a generous start-up budget', () => {
+  const t0 = performance.now(); for (const k of PT.KINDS) PT.generate(k, { size: 512, seed: 7 }); const ms = performance.now() - t0; console.log(`       (all 12 at 512 px: ${Math.round(ms)} ms)`); ok(ms < 8000, 'generation took ' + Math.round(ms) + ' ms');
+});
+await test('MaterialLibrary: caching, shared textures, world-UV flag, metal slot, vertex colours, unknown slot', () => {
+  const lib = new MT.MaterialLibrary({ size: 64 });
+  const a = lib.material('plaster', { tint: '#a39766' }), b = lib.material('plaster', { tint: '#a39766' }), c = lib.material('plaster', { tint: '#7f9378' });
+  ok(a === b, 'same options must reuse the same material'); ok(a !== c, 'a different tint is a different material'); ok(a.map === c.map && a.normalMap === c.normalMap, 'tints share one texture set');
+  eq(a.userData.worldUV, MT.SLOTS.plaster.mpt); eq(a.userData.slot, 'plaster'); ok(a.map.colorSpace === THREE3.SRGBColorSpace && a.normalMap.colorSpace !== THREE3.SRGBColorSpace, 'colour spaces');
+  eq(a.metalness, 0); const m = lib.material('metal'); eq(m.metalness, 1); ok(m.metalnessMap, 'metal map');
+  const v = lib.material('grass', { vertexColors: true }), g = lib.material('grass'); ok(v.vertexColors && !g.vertexColors && v !== g);
+  const r = lib.material('asphalt', { polygonOffset: 3 }); ok(r.polygonOffset && r.polygonOffsetFactor === -3);
+  let thrown = false; try { lib.material('nope'); } catch (e) { thrown = true; } ok(thrown, 'unknown slot must throw');
+  const st = lib.stats(); ok(st.slots === 4 && st.textures === 13 && st.materials === 6 && st.estimatedMB > 0, JSON.stringify(st));   // plaster 3 + metal 4 + grass 3 + asphalt 3 maps lib.dispose();
+});
+await test('texture memory: 12 procedural slots at 512 px and 11 photo sets at 1K both fit a 4 GB GPU with a wide margin', () => {
+  const lib = new MT.MaterialLibrary({ size: 512 }); for (const k of Object.keys(MT.SLOTS)) lib.material(k); const st = lib.stats(); console.log(`       (procedural: ${st.textures} textures, ~${st.estimatedMB} MB)`); ok(st.estimatedMB < 120, 'procedural ' + st.estimatedMB); lib.dispose();
+  const photoMB = 11 * 4 * MT.textureBytes(1024) / 1048576; console.log(`       (11 photo sets x 4 maps at 1K: ~${photoMB.toFixed(0)} MB)`); ok(photoMB < 260, 'photo ' + photoMB);
+});
+await test('applyWorldUVs: texel density is identical on walls of different sizes, floors and roofs; shared geometry is cloned; others untouched', () => {
+  const lib = new MT.MaterialLibrary({ size: 32 }), mat = lib.material('brick'), mpt = MT.SLOTS.brick.mpt, plain = new THREE3.MeshStandardMaterial();
+  const root = new THREE3.Group(), big = new THREE3.Mesh(new THREE3.BoxGeometry(12, 4, 0.3), mat), small = new THREE3.Mesh(new THREE3.BoxGeometry(3, 4, 0.3), mat), other = new THREE3.Mesh(new THREE3.BoxGeometry(2, 2, 2), plain);
+  big.position.set(10, 2, 5); small.position.set(-7, 2, 9); const shared = new THREE3.BoxGeometry(2, 2, 2), s1 = new THREE3.Mesh(shared, mat), s2 = new THREE3.Mesh(shared, mat); s1.position.set(20, 1, 0); s2.position.set(40, 1, 0);
+  const before = other.geometry.attributes.uv.array.slice(); root.add(big, small, other, s1, s2); const st = MT.applyWorldUVs(root);
+  ok(st.meshes === 4, 'meshes processed ' + st.meshes);
+  const frontUV = (mesh) => { const n = mesh.geometry.attributes.normal, uv = mesh.geometry.attributes.uv, pos = mesh.geometry.attributes.position, out = []; for (let i = 0; i < n.count; i++) if (n.getZ(i) > 0.9) out.push([pos.getX(i) + mesh.position.x, pos.getY(i) + mesh.position.y, uv.getX(i), uv.getY(i)]); return out; };
+  for (const mesh of [big, small]) for (const [wx, wy, u, v] of frontUV(mesh)) { ok(Math.abs(u - wx / mpt) < 1e-5 && Math.abs(v - wy / mpt) < 1e-5, 'front face uv must equal world x,y / mpt'); }
+  const top = (mesh) => { const n = mesh.geometry.attributes.normal, uv = mesh.geometry.attributes.uv, pos = mesh.geometry.attributes.position; for (let i = 0; i < n.count; i++) if (n.getY(i) > 0.9) return [pos.getX(i) + mesh.position.x, pos.getZ(i) + mesh.position.z, uv.getX(i), uv.getY(i)]; };
+  { const [wx, wz, u, v] = top(big); ok(Math.abs(u - wx / mpt) < 1e-5 && Math.abs(v - wz / mpt) < 1e-5, 'top face uses world x,z'); }
+  eq(Buffer.compare(Buffer.from(other.geometry.attributes.uv.array.buffer), Buffer.from(before.buffer)), 0, 'a mesh without the flag keeps its uv');
+  ok(s1.geometry !== s2.geometry, 'shared geometry must be split'); const zu = m => { const n = m.geometry.attributes.normal; for (let i = 0; i < n.count; i++) if (n.getZ(i) > 0.9) return m.geometry.attributes.uv.getX(i); }; ok(Math.abs(zu(s1) - zu(s2)) > 10, 'two placements of one geometry get different uv (x differs by 20 m)');
+  lib.dispose();
+});
+await test('photo upgrade: manifest sets replace procedural maps on existing materials; no manifest, unknown or non-photo slots are ignored', async () => {
+  const lib = new MT.MaterialLibrary({ size: 32 }), mats = ['plaster', 'brick', 'gravel'].map(k => lib.material(k)), proc = mats[0].map;
+  const realFetch = globalThis.fetch, realLoad = THREE3.TextureLoader.prototype.load; const loaded = [];
+  THREE3.TextureLoader.prototype.load = function (url, onLoad) { loaded.push(url); onLoad(new THREE3.Texture({ width: 1024, height: 1024 })); };
+  try {
+    globalThis.fetch = async () => ({ ok: false }); eq(await lib.loadPhotoSets('x/'), 0, 'no manifest');
+    globalThis.fetch = async () => ({ ok: true, json: async () => ({ version: 1, slots: { plaster: { albedo: 'plaster/albedo.jpg', normal: 'plaster/normal.jpg', rough: 'plaster/rough.jpg', ao: 'plaster/ao.jpg' }, gravel: { albedo: 'gravel/albedo.jpg' }, nonsense: { albedo: 'n/a.jpg' }, brick: {} } }) });
+    eq(await lib.loadPhotoSets('assets/textures/'), 1, 'only plaster is upgradable');
+    { const early = new MT.MaterialLibrary({ size: 32 }); await early.loadPhotoSets('assets/textures/'); eq(early.textures('plaster').source, 'photo', 'loaded before any material exists'); eq(early.genMs, 0, 'no procedural generation for a slot that has a photo set'); eq(early.material('plaster').map.colorSpace, THREE3.SRGBColorSpace); early.dispose(); } ok(mats[0].map !== proc && mats[0].map.colorSpace === THREE3.SRGBColorSpace, 'plaster map replaced, still sRGB'); ok(mats[0].normalMap && mats[0].roughnessMap && mats[0].aoMap, 'plaster normal/rough/ao'); eq(lib.textures('plaster').source, 'photo'); eq(lib.textures('brick').source, 'procedural');
+    ok(loaded.every(u => u.startsWith('assets/textures/plaster/')), 'only the plaster files were requested: ' + loaded.join(','));
+    globalThis.fetch = async () => { throw new Error('offline'); }; eq(await lib.loadPhotoSets('x/'), 0, 'offline');
+  } finally { globalThis.fetch = realFetch; THREE3.TextureLoader.prototype.load = realLoad; lib.dispose(); }
+});
+await test('tools/texture-slots.json lists exactly the photo slots the game can use, with ambientCG asset ids, URLs and CC0', () => {
+  const cfg = JSON.parse(read('tools/texture-slots.json')), photo = Object.entries(MT.SLOTS).filter(([, v]) => v.photo).map(([k]) => k).sort();
+  eq(Object.keys(cfg.slots).sort().join(), photo.join(), 'slot lists must match'); ok(/CC0/.test(cfg.licence)); const ids = Object.values(cfg.slots).map(v => v.asset); eq(new Set(ids).size, ids.length, 'asset ids unique');
+  for (const [k, v] of Object.entries(cfg.slots)) { ok(/^[A-Za-z]+\d{3}[A-Z]?$/.test(v.asset), k + ' asset id ' + v.asset); eq(v.url, 'https://ambientcg.com/view?id=' + v.asset, k + ' url'); }
+  ok(Object.keys(cfg.slots).length >= 10 && Object.keys(cfg.slots).length <= 15, 'requested 10-15 sets');
+});
+await test('texture importer: classifies ambientCG file names, reads JPEG sizes, imports a folder, writes manifest + licence ledger, reports missing sets', () => {
+  const IM = null; const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bwtex-'));
+  const jpg = (w, h, tag = 0) => { const b = Buffer.alloc(40); b[20] = tag; b[0] = 0xFF; b[1] = 0xD8; b[2] = 0xFF; b[3] = 0xC0; b.writeUInt16BE(17, 4); b[6] = 8; b.writeUInt16BE(h, 7); b.writeUInt16BE(w, 9); b[b.length - 2] = 0xFF; b[b.length - 1] = 0xD9; return b; };
+  fs.mkdirSync(path.join(tmp, 'tools')); fs.copyFileSync(path.join(ROOT, 'tools/texture-slots.json'), path.join(tmp, 'tools/texture-slots.json')); fs.mkdirSync(path.join(tmp, 'assets-src/textures/Asphalt033'), { recursive: true }); fs.writeFileSync(path.join(tmp, 'assets-src/licenses.json'), '[]');
+  const d = path.join(tmp, 'assets-src/textures/Asphalt033'); for (const n of ['Color', 'NormalGL', 'NormalDX', 'Roughness', 'AmbientOcclusion', 'Displacement']) fs.writeFileSync(path.join(d, `Asphalt033_1K-JPG_${n}.jpg`), jpg(1024, 1024, n === 'NormalGL' ? 7 : n === 'NormalDX' ? 9 : 1));
+  fs.mkdirSync(path.join(tmp, 'assets-src/textures/Metal056C'), { recursive: true }); for (const n of ['Color', 'NormalGL', 'Roughness', 'Metalness']) fs.writeFileSync(path.join(tmp, `assets-src/textures/Metal056C/Metal056C_1K-JPG_${n}.jpg`), jpg(4096, 4096));
+  fs.mkdirSync(path.join(tmp, 'assets-src/textures/Bricks026'), { recursive: true }); fs.writeFileSync(path.join(tmp, 'assets-src/textures/Bricks026/Bricks026_1K-JPG_Color.jpg'), Buffer.from('not a jpeg'));
+  const run = args => cp.spawnSync(process.execPath, [path.join(ROOT, 'tools/import-textures.mjs'), ...args], { env: { ...process.env, BW_ROOT: tmp }, encoding: 'utf8' });
+  const chk = run(['--check']); ok(/asphalt\s+Asphalt033\s+ok 1024x1024/.test(chk.stdout), 'check output: ' + chk.stdout); ok(!fs.existsSync(path.join(tmp, 'public')), '--check must not write'); ok(/grass\s+Ground037\s+MISSING/.test(chk.stdout), 'missing set reported');
+  const r = run([]); eq(r.status, 1, 'a broken jpeg is an error exit'); ok(/Bricks026\s+Bricks026 is not a readable JPEG|Bricks026\s+Bricks026_1K-JPG_Color\.jpg is not a readable JPEG/.test(r.stdout), 'bad jpeg reported: ' + r.stdout);
+  const man = JSON.parse(fs.readFileSync(path.join(tmp, 'public/assets/textures/manifest.json'), 'utf8')); eq(Object.keys(man.slots).sort().join(), 'asphalt,metal', 'imported slots'); eq(man.slots.asphalt.normal, 'asphalt/normal.jpg'); ok(man.slots.asphalt.ao && man.slots.metal.metal, 'ao and metal maps'); eq(fs.readFileSync(path.join(tmp, 'public/assets/textures/asphalt/normal.jpg'))[20], 7, 'the OpenGL normal map (NormalGL) must be the one copied, never NormalDX'); ok(!fs.existsSync(path.join(tmp, 'public/assets/textures/asphalt/displacement.jpg')), 'displacement is not used');
+  ok(/WARNING: 4096x4096 is larger than needed/.test(r.stdout), 'oversize warning'); for (const f of ['asphalt/albedo.jpg', 'asphalt/normal.jpg', 'asphalt/rough.jpg', 'metal/metal.jpg']) ok(fs.existsSync(path.join(tmp, 'public/assets/textures', f)), f);
+  const led = JSON.parse(fs.readFileSync(path.join(tmp, 'assets-src/licenses.json'), 'utf8')); ok(led.some(l => l.id === 'texture:Asphalt033' && /CC0/.test(l.license) && l.url.includes('Asphalt033')), 'licence ledger entry'); eq(run([]).status, 1); eq(JSON.parse(fs.readFileSync(path.join(tmp, 'assets-src/licenses.json'), 'utf8')).filter(l => l.id === 'texture:Asphalt033').length, 1, 'ledger must not duplicate on re-import');
+  fs.rmSync(tmp, { recursive: true, force: true });
+});
+await test('Phase 1 wiring: Houses, Roads and World use the library; old noise textures are gone from walls, roofs, ground and roads; ambient raised', () => {
+  const h = read('src/world/Houses.js'), r = read('src/world/Roads.js'), w = read('src/world/World.js');
+  ok(/lib\.material\('plaster'/.test(h) && /lib\.material\('brick'/.test(h) && /lib\.material\('roof'/.test(h) && !/noiseTex\(c, 70/.test(h), 'Houses');
+  ok(/lib\.material\('asphalt'/.test(r) && /lib\.material\('gravel'/.test(r) && /lib\.material\('dirt'/.test(r) && /mats\.mark/.test(r), 'Roads');
+  ok(/lib\.material\('grass', \{ vertexColors: true/.test(w) && /lib\.material\('asphalt'/.test(w) && /applyWorldUVs\(this\.scene\)/.test(w) && !/noiseTex\('#2a2e24'/.test(w), 'World');
+  ok(/const HEMI = 1\.3, MOON = 0\.7/.test(w), 'ambient constants'); ok(w.indexOf('applyWorldUVs(this.scene)') > w.indexOf('this.buildForest();'), 'uv pass after everything is built');
+  { const mj = read('src/main.js'); ok(/await materials\.loadPhotoSets\(\)/.test(mj), 'photo sets are awaited at start-up'); ok(mj.indexOf('await materials.loadPhotoSets()') < mj.indexOf('new Game()'), 'photo sets load BEFORE the world is built'); ok(/Could not start/.test(mj), 'WebGL error screen kept'); }
+});
+
 console.log('Project integrity');
 await test('all relative imports resolve and imported names are exported; no unreachable modules', () => {
   const files = []; (function w(d) { for (const f of fs.readdirSync(d)) { const p = path.join(d, f); fs.statSync(p).isDirectory() ? w(p) : p.endsWith('.js') && files.push(p); } })(SRC);

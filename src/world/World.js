@@ -7,6 +7,7 @@ import { buildPlaces } from './Places.js';
 import { buildLoot } from './Loot.js';
 import { SUPPLY } from '../core/Supplies.js';
 import { SHADOW, RAIN_COUNT, asSettings } from '../core/Graphics.js';
+import { materials as lib, applyWorldUVs } from './Materials.js';
 
 function canvasTex(w, h, draw, rx = 1, ry = 1) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -29,7 +30,7 @@ function noiseTex(base, spread, rx, ry, streaks = false) {
 let seed = 1337;
 const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
 // lighting tuning (Stage 1): raise HEMI/MOON if the world is too dark, lower if too washed out
-const HEMI = 0.4, MOON = 0.6;
+const HEMI = 1.3, MOON = 0.7;   // Phase 1: ambient fill raised (hemisphere was 0.4, moon 0.6; the hemisphere colour is very dim, so it needs a large factor to matter) - navigable by moonlight, still dark, flashlight stays essential
 
 export class World {
   constructor(scene, renderer = null) {
@@ -41,16 +42,15 @@ export class World {
     this.genPos = new THREE.Vector3(-23.5, 0.8, -27);
     scene.background = new THREE.Color(0x0a0f12);
     scene.fog = new THREE.FogExp2(0x0a0f12, 0.027);
-    this.hemi = new THREE.HemisphereLight(0x3d5566, 0x15130f, HEMI);
+    this.hemi = new THREE.HemisphereLight(0x5a7a92, 0x1e1b15, HEMI);
     this.moon = new THREE.DirectionalLight(0x7f9bc0, MOON);
     scene.add(this.hemi, this.moon, this.moon.target);
     this.setQuality('medium');
     if (renderer) this.buildEnv(renderer);
 
-    this.wallMat = new THREE.MeshStandardMaterial({ map: noiseTex('#2b2723', 90, 2, 1, true), roughness: 0.95 });
-    this.woodMat = new THREE.MeshStandardMaterial({ map: noiseTex('#3a2b1d', 60, 2, 2, true), roughness: 0.9 });
-    this.floorMat = new THREE.MeshStandardMaterial({ map: noiseTex('#1c1712', 50, 4, 4, true), roughness: 1 });
-    for (const m of [this.wallMat, this.woodMat, this.floorMat]) { m.bumpMap = m.map; m.bumpScale = 1.2; }   // cheap surface relief from the same noise
+    this.wallMat = lib.material('plaster', { tint: '#5a534a' });   // interior walls: darker than the outside, flashlight-lit
+    this.woodMat = lib.material('wood', { tint: '#b59f87' });
+    this.floorMat = lib.material('wood', { tint: '#5e4e40', roughness: 1 });
 
     this.buildGround(); this.buildRoad(); buildRoads(this); this.buildTown();
     this.buildGate(); this.buildCar(); this.buildStreetlights(); this.buildRain();
@@ -63,6 +63,7 @@ export class World {
     buildPlaces(this);   // church, gas station, sawmill, camp, containers, hospital...
     buildLoot(this);     // resolves every loot slot registered above through the loot tables
     this.buildForest();   // last: vegetation avoids everything built before it
+    this.uvStats = applyWorldUVs(this.scene);   // texture density from world position for every material that asks for it
     this.collectShadowCasters();
   }
 
@@ -83,22 +84,24 @@ export class World {
     for (let i = 0; i < pos.count; i++) {   // large-scale mud / moss / dead-grass patches break up the tiling
       const x = pos.getX(i), y = pos.getY(i);
       const n = 0.5 + 0.25 * Math.sin(x * 0.07) * Math.sin(y * 0.05) + 0.15 * Math.sin(x * 0.19 + 1) * Math.sin(y * 0.17) + 0.1 * (rnd() - 0.5);
-      col[i * 3] = n * 1.05; col[i * 3 + 1] = n * 1.15; col[i * 3 + 2] = n * 0.85;
+      col[i * 3] = n * 1.3; col[i * 3 + 1] = n * 1.43; col[i * 3 + 2] = n * 1.06;
     }
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    const map = noiseTex('#2a2e24', 70, 60, 62);
-    const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map, bumpMap: map, bumpScale: 1.5, vertexColors: true, roughness: 0.95 }));
+    const m = new THREE.Mesh(geo, lib.material('grass', { vertexColors: true, tint: '#cfd6c4', normalScale: 1.1 }));   // zone tint comes from the vertex colours, relief from the normal map
     m.rotation.x = -Math.PI / 2; m.position.set(0, 0, -90); m.receiveShadow = true; this.scene.add(m);
   }
 
   buildRoad() {
-    const tex = canvasTex(128, 256, (g, w, h) => {
-      g.fillStyle = '#111312'; g.fillRect(0, 0, w, h);
-      for (let i = 0; i < 2500; i++) { const v = Math.random() * 60 | 0; g.fillStyle = `rgba(${v},${v},${v},.2)`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
-      g.fillStyle = '#4a4636'; g.fillRect(w / 2 - 2, 20, 4, 70); g.fillRect(w / 2 - 2, 150, 4, 70);
-    }, 1, 36);
-    const road = new THREE.Mesh(new THREE.PlaneGeometry(8, 170), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.3, metalness: 0.05, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }));
+    const asphalt = lib.material('asphalt', { roughness: 0.55, polygonOffset: 3 }); asphalt.userData.noShadow = true;
+    const road = new THREE.Mesh(new THREE.PlaneGeometry(8, 170), asphalt);
     road.rotation.x = -Math.PI / 2; road.position.set(0, 0.02, -25); road.receiveShadow = true; this.scene.add(road);
+    // faded lane markings as a transparent overlay (the asphalt itself tiles by world position, the paint does not)
+    const paint = canvasTex(128, 256, (g, w, h) => {
+      g.fillStyle = '#4a4636'; g.fillRect(w / 2 - 2, 20, 4, 70); g.fillRect(w / 2 - 2, 150, 4, 70);
+      g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(0,0,0,${0.25 + Math.random() * 0.5})`; g.fillRect(Math.random() * w, Math.random() * h, 2 + Math.random() * 3, 2 + Math.random() * 6); }
+    }, 1, 36);
+    const marks = new THREE.Mesh(new THREE.PlaneGeometry(8, 170), new THREE.MeshStandardMaterial({ map: paint, transparent: true, depthWrite: false, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }));
+    marks.material.userData.noShadow = true; marks.rotation.x = -Math.PI / 2; marks.position.set(0, 0.02, -25); this.scene.add(marks);
   }
 
   buildForest() { buildVegetation(this); }

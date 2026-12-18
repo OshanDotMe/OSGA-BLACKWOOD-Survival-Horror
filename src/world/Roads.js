@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Merger, addParts } from './Furniture.js';
 import { canvasTex, noiseTex, hex } from './Tex.js';
+import { materials as lib } from './Materials.js';
 
 // Road network of the expanded world. Types: main (lined asphalt, 7 m), road (plain asphalt, 6 m), lane (gravel, 4.5 m), trail (dirt, 2.4 m).
 // 'old' is the original straight strip (already rendered by World.buildRoad); it only takes part in distance queries.
@@ -68,12 +69,14 @@ function ribbon(pts, w, vRepeat) {
 }
 
 function materials() {
-  const m = (tex, pr, rough = .55) => { const x = new THREE.MeshStandardMaterial({ map: tex, roughness: rough, polygonOffset: true, polygonOffsetFactor: -pr, polygonOffsetUnits: -pr * 2 }); x.userData.noShadow = true; return x; };
-  const speck = (g, w, h, n, a) => { for (let i = 0; i < n; i++) { const v = Math.random() * 60 | 0; g.fillStyle = `rgba(${v},${v},${v},${a})`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); } };
-  const lined = canvasTex(128, 256, (g, w, h) => { g.fillStyle = '#111312'; g.fillRect(0, 0, w, h); speck(g, w, h, 2500, .2); g.fillStyle = '#4a4636'; g.fillRect(w / 2 - 2, 10, 4, 100); g.fillRect(w / 2 - 2, 138, 4, 100); g.fillStyle = 'rgba(120,120,110,.35)'; g.fillRect(6, 0, 3, h); g.fillRect(w - 9, 0, 3, h); });
-  const plain = canvasTex(128, 256, (g, w, h) => { g.fillStyle = '#121413'; g.fillRect(0, 0, w, h); speck(g, w, h, 2800, .22); g.strokeStyle = 'rgba(0,0,0,.7)'; g.lineWidth = 1.5; for (let i = 0; i < 5; i++) { let x = Math.random() * w, y = Math.random() * h; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 6; k++) { x += (Math.random() - .5) * 20; y += 8 + Math.random() * 12; g.lineTo(x, y); } g.stroke(); } });
-  const gravel = noiseTex('#4a463c', 80, 1, 1), dirt = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#2a2118'; g.fillRect(0, 0, w, h); speck(g, w, h, 1800, .25); g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(w * .28, 0, 7, h); g.fillRect(w * .66, 0, 7, h); });
-  return { main: m(lined, 3, .35), road: m(plain, 3.5, .4), lane: m(gravel, 2, .95), trail: m(dirt, 1, 1) };
+  const noShadow = m => { m.userData.noShadow = true; return m; };
+  // faded paint for the lined main road: a transparent overlay on the same ribbon, so the asphalt tiles in world space and the paint does not
+  const paint = canvasTex(128, 256, (g, w, h) => {
+    g.fillStyle = '#4a4636'; g.fillRect(w / 2 - 2, 10, 4, 100); g.fillRect(w / 2 - 2, 138, 4, 100); g.fillStyle = 'rgba(120,120,110,.35)'; g.fillRect(6, 0, 3, h); g.fillRect(w - 9, 0, 3, h);
+    g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(0,0,0,${0.25 + Math.random() * 0.5})`; g.fillRect(Math.random() * w, Math.random() * h, 2 + Math.random() * 3, 2 + Math.random() * 6); }
+  });
+  const mark = new THREE.MeshStandardMaterial({ map: paint, transparent: true, depthWrite: false, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }); noShadow(mark);
+  return { main: noShadow(lib.material('asphalt', { roughness: 0.55, polygonOffset: 3 })), road: noShadow(lib.material('asphalt', { roughness: 0.7, polygonOffset: 3.5 })), lane: noShadow(lib.material('gravel', { polygonOffset: 2 })), trail: noShadow(lib.material('dirt', { polygonOffset: 1 })), mark };
 }
 
 // instanced poles: one merged geometry, many placements
@@ -99,6 +102,7 @@ export function buildRoads(world) {
     for (let i = 1; i < pts.length; i++) SEG.push({ ax: pts[i - 1].x, az: pts[i - 1].z, bx: pts[i].x, bz: pts[i].z, hw: w / 2 });
     if (r.render === false) continue;
     M.add(ribbon(pts, w, r.type === 'trail' ? 8 : 16), mats[r.type]);
+    if (r.type === 'main') M.add(ribbon(pts, w, 16), mats.mark);
     if (r.type === 'trail' || r.id.startsWith('alley') || r.id.startsWith('drive') || r.id === 'gasLane') continue;
     const mid = pts[pts.length >> 1], end = pts[pts.length - 1];
     world.patrolNodes.push([pts[0].x, pts[0].z, 2], [mid.x, mid.z, 2], [end.x, end.z, 2]);
@@ -138,7 +142,7 @@ function buildCreek(world) {
   const X = CREEK_X, scene = world.scene, noShadow = o => { o.userData.noShadow = true; return o; };
   const water = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 356), new THREE.MeshStandardMaterial({ color: 0x0b161a, roughness: .06, metalness: .75, polygonOffset: true, polygonOffsetFactor: -1.5, polygonOffsetUnits: -3 }));
   water.rotation.x = -Math.PI / 2; water.position.set(X, .016, -72); scene.add(water);
-  const mud = new THREE.Mesh(new THREE.PlaneGeometry(9, 356), new THREE.MeshStandardMaterial({ map: noiseTex('#1a1610', 60, 1, 40), roughness: 1, polygonOffset: true, polygonOffsetFactor: -.5, polygonOffsetUnits: -1 })); mud.rotation.x = -Math.PI / 2; mud.position.set(X, .012, -72); mud.receiveShadow = true; scene.add(mud);
+  const mud = new THREE.Mesh(new THREE.PlaneGeometry(9, 356), lib.material('dirt', { tint: '#5a5146', polygonOffset: 0.5 })); mud.rotation.x = -Math.PI / 2; mud.position.set(X, .012, -72); mud.receiveShadow = true; scene.add(mud);
   for (const [z0, z1] of [[3.6, 104], [-39.2, -3.6], [-250, -43]]) world.addCollider(X, (z0 + z1) / 2, 4.4, Math.abs(z1 - z0), 20);
   const B = new Merger(scene), D = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85 }), wood = hex('#33261a'), rail = hex('#2a2018');
   const bridge = (z, len, wid) => {   // deck across the creek with rails along both sides

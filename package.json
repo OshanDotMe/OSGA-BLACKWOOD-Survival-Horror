@@ -11,8 +11,16 @@
     "assets:procedural": "node tools/make-procedural.mjs",
     "assets:optimize": "node tools/optimize-all.mjs",
     "assets:manifest": "node tools/build-manifest.mjs",
-    "assets:finish": "npm run assets:optimize && npm run assets:manifest"
+    "assets:finish": "npm run assets:optimize && npm run assets:manifest",
+    "test": "node tests/regression.mjs && node tests/world-data.mjs",
+    "textures:check": "node tools/import-textures.mjs --check",
+    "textures:import": "node tools/import-textures.mjs",
+    "textures:preview": "node tools/preview-textures.mjs"
   },
-  "dependencies": { "three": "^0.160.0" },
-  "devDependencies": { "vite": "^5.4.0" }
+  "dependencies": {
+    "three": "^0.160.0"
+  },
+  "devDependencies": {
+    "vite": "^5.4.0"
+  }
 }

@@ -185,4 +185,36 @@ Medium before to now: spawn -31% calls / -49% triangles, town -15% / -47%, fores
 - Not done: vegetation density settings, merging static meshes, removing the 4 street-lamp point lights from the shader, shadow-caster reduction. No evidence was gathered that these are the bottleneck; measure with the console snippet first.
 - Regression tests: 41 checks (Node, fake DOM). They cover the settings logic, migration, persistence functions and wiring, not rendering.
 
-## Next: capture real FPS with the F3 readout (Low / Medium / High at spawn, town, forest) and send the numbers; optimise only what they show. Do NOT start Stage 9 before that.
+## Visual overhaul (started 13 Dec 2026; Stage 9 story work is deferred until the visual foundation is done)
+Decisions: free only, no Blender; keep the world flat for now; Listener to about 2.3 m with a redesigned silhouette (not a scaled mannequin) fixing door clipping; slightly more ambient visibility but still dark; 10-15 CC0 1K texture sets downloaded by the user (ambientCG).
+
+### Phase 0 (audit): done. See Blackwood-phase0-audit/BLACKWOOD_PHASE0_AUDIT.md.
+
+### Step 0.5 (safety net): done, 20 checks, `node tests/world-data.mjs` (part of `npm test`)
+- `tests/helpers/headless.mjs` builds the REAL world in Node (a canvas stub replaces the 2D canvas used by decal textures) plus the same NavSystem set-up as Game.ensureNav().
+- Checks: road ids/types/finite points, one connected road network, distToRoad and exports, road-list baseline, 13 buildings + 5 houses (ids, doors, no footprint overlap, none on a road), door geometry on the right wall, locks/keys exist, interactable ids, colliders sane, spawn and town walkable, every building enterable from outside, every building reachable from the spawn, every ground-floor item and patrol node reachable, item ranges, material usage in the world.
+- Mutation-checked: disconnecting a road, moving a building onto another, removing the UV pass, breaking texture tiling, sRGB loss and accepting DirectX normal maps each make a test fail.
+- Known issue recorded, not fixed (Phase 2): main road is an 8 m plane, joined ribbons are 7 m, junction strips overlap.
+
+### Phase 1 (material foundation): done and tested; look NOT yet seen on the RTX 2050; photo sets NOT yet downloaded
+- New: `src/world/ProcTex.js` (12 seeded seamless procedural PBR kinds: asphalt, grass, forest, dirt, gravel, concrete, brick, plaster, wood, metal, roof, stone), `src/world/Materials.js` (cached material library, photo-set upgrade, world-space UVs, anti-tiling for ground), `tools/import-textures.mjs` + `tools/texture-slots.json` (CC0 import, manifest, licence ledger), `tools/preview-textures.mjs` (contact sheet), `docs/MATERIALS.md`, `docs/texture-preview.png`.
+- Changed: `World.js` (ground, old road, interior wall/wood/floor materials, UV pass, ambient), `Houses.js` (6 wall tints and 4 roof tints now plaster/brick/concrete/wood and roof materials), `Roads.js` (asphalt, gravel, dirt, creek mud, paint overlay for main roads), `main.js` (photo sets are awaited before the world is built; debug handle `window.bwMaterials`), `package.json` (scripts: test, textures:check, textures:import, textures:preview), `.gitignore`.
+- Slots used by the world now: grass (ground), asphalt, gravel (lanes), dirt (trails, creek mud), plaster, brick, concrete, wood (siding, interior wood, floors), roof. Slots `forest`, `metal`, `stone` exist but nothing uses them yet (Phase 2 terrain and Phase 3 props / foundations).
+- Geometry, collisions, navigation, doors, saves, loot and the Listener were not touched: `world-data` baseline counts are unchanged (1,489 colliders, 127 interactables, 21 doors, 29 roads).
+- Tests: `npm test` = 52 regression checks + 20 world-data checks, all passing.
+
+Measured (software WebGL, headless Chromium; not the RTX 2050):
+- renderer.info, Medium, one frame including shadows (before Phase 1 / after): spawn 574 calls, 297k tris / 599, 301k (the paint overlay ribbons add draw calls); town 624, 286k / 626, 286k; forest 200, 245k / 198, 245k. Shader programs 15-16 (unchanged); textures in view 34-46.
+- World build in the browser without texture generation: 0.6-0.7 s before and after. Procedural generation is new start-up work: 12 kinds at 512 px took 1.2-1.6 s in Node here; in the sandbox's slow headless browser 9 kinds took 3.6-4.6 s. Unknown on your PC. It disappears for every slot that has an imported photo set (photo sets load before the world; 3 synthetic sets loaded in 120-200 ms).
+- Ambient (decision 4): hemisphere 0.4 to 1.3 with a lighter sky colour (0x3d5566 to 0x5a7a92), moon 0.6 to 0.7, ground vertex colours x1.25. Mean luminance of the same frames (Medium, flashlight off): junction +16%, house +5%, town +24%, average +15%; the 95th-percentile brightness did not rise (highlights unchanged), the share of near-black pixels stayed about 2-3%. The hemisphere light alone barely mattered (it is about 5% of the lighting), which is why its factor is so large.
+- Procedural texture speed per kind 60-160 ms at 512 px (Node).
+
+Verified by looking at software-rendered frames (640x360, flashlight off, exposure 1.6): spawn road, junction, town street, house exterior (wood siding), close-up wall. NOT verified: interiors, roofs close up, brick/concrete buildings, wet-road look under real lighting, the Medium preset on your GPU, real FPS.
+Pipeline test used SYNTHETIC JPEGs (never shipped) to prove manifest -> loader -> world materials in a real page. NOT verified: unzipping with Windows `tar`, the real file names inside the ambientCG zips, how the real photos look.
+
+Known weak points of the procedural fallback (visible in docs/texture-preview.png): grass has green/earth blotches like camouflage; concrete has a visible formwork line; roof is dark. Photo sets are the intended final look.
+
+## Next
+1. Commit the current state (git), `npm test`, `npm run build`.
+2. Download the 8 "needed now" ambientCG sets (docs/MATERIALS.md), `npm run textures:check`, `npm run textures:import`, play, then send screenshots and F3 numbers (Low/Medium/High at spawn, town, forest).
+3. Phase 2a: continuous road mesh (the junction/width problem above) with the world-data tests as the guard. Do NOT start Stage 9.
